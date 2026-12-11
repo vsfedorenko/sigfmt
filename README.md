@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/vsfedorenko/sigfmt.svg)](https://pkg.go.dev/github.com/vsfedorenko/sigfmt)
 [![GitHub Release](https://img.shields.io/github/v/release/vsfedorenko/sigfmt)](https://github.com/vsfedorenko/sigfmt/releases)
-[![Go Version](https://img.shields.io/badge/Go-%3E%3D%201.25-blue)](https://golang.org/dl/)
+[![Go Version](https://img.shields.io/badge/Go-%3E%3D%201.26-blue)](https://golang.org/dl/)
 [![CI](https://github.com/vsfedorenko/sigfmt/actions/workflows/ci.yml/badge.svg)](https://github.com/vsfedorenko/sigfmt/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/vsfedorenko/sigfmt/branch/main/graph/badge.svg)](https://codecov.io/gh/vsfedorenko/sigfmt)
 [![Go Report Card](https://goreportcard.com/badge/github.com/vsfedorenko/sigfmt)](https://goreportcard.com/report/github.com/vsfedorenko/sigfmt)
@@ -109,6 +109,9 @@ end-to-end (plugin loads, diagnostics produced, `--fix` applies, settings decode
 | v2.12.2 | `plugin-module-register` | ✅ | ✅ | Go ≥ 1.24 |
 | v2.13.1 | `plugin-module-register` | ✅ | ✅ | Newest v2 tested; requires Go ≥ 1.26 to **build** the custom binary |
 
+sigfmt itself needs Go ≥ 1.26 to build from the next release on (it follows
+`golang.org/x/tools`). The rows above were verified with v1.5.x.
+
 The From-proxy column was verified against the **published** `v1.5.0` tag
 (`go run …/golangci-lint@v2.13.1 custom` with `version: v1.5.0` in
 `.custom-gcl.yml`), the local-path column against a `path:` checkout —
@@ -207,7 +210,7 @@ builds are published for `linux`, `darwin`, and `windows` on `amd64`/`arm64`:
 curl -sSL https://github.com/vsfedorenko/sigfmt/releases/latest/download/sigfmt_linux_amd64.tar.gz | tar xz
 sudo install sigfmt /usr/local/bin/
 
-# Or build from source (any Go >= 1.25 toolchain)
+# Or build from source (any Go >= 1.26 toolchain)
 go install github.com/vsfedorenko/sigfmt/cmd/sigfmt@latest
 ```
 

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
+  and `golang.org/x/tools` v0.50+ requires Go 1.26, which blocked every
+  dependency update since then. `go.mod` now declares `go 1.26.0`.
+- Bumped `golang.org/x/tools` v0.49.0 → v0.54.0 (with `x/mod` v0.44.0,
+  `x/sync` v0.25.0).
+- CI tests on Go 1.26.x and 1.27.x; lint, example build and release use 1.27.x.
+
+### Fixed
+- CI coverage upload never ran: its condition compared the matrix value
+  `1.25.13` against `1.25`.
+
 ## [1.5.3] — 2026-08-25
 
 ### Changed
