@@ -16,6 +16,10 @@
 
 ## Architecture
 - **`linter.go`**: AST-based, syntax-only (fast). Custom rendering (no `go/printer`).
+  Picks a formatter per kind of signature.
+- **`internal/format`**: one formatter per kind — `Func` (declarations and
+  literals), `InterfaceMethod`, `StructField` — sharing collapse, packing
+  (`pack.go`) and the comment/no-op guards (`formatter.go`).
 - **`linter_test.go`**: `analysistest` framework. Tests use `// want "msg"` and `.golden` files.
 
 ## Configuration

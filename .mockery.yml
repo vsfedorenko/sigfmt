@@ -1,6 +1,0 @@
-packages:
-  github.com/vsfedorenko/sigfmt/internal/format:
-    config:
-      all: false
-    interfaces:
-      Strategy:

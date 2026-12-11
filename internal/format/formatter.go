@@ -1,6 +1,16 @@
+// Package format decides how a signature should look and renders it.
+//
+// There is one formatter per kind of signature — functions (declarations
+// and literals), interface methods and func-typed struct fields — because
+// each kind has its own rules: interface methods and struct fields may be
+// packed aggressively, struct fields carry a tag that counts against the
+// line limit. The shared pieces (collapse, packing, guards) live here and
+// in pack.go.
 package format
 
 import (
+	"go/ast"
+	"go/token"
 	"strings"
 
 	"github.com/vsfedorenko/sigfmt/internal/config"
@@ -15,84 +25,41 @@ const (
 	FixMessage        = "Format signature"
 )
 
-// Formatter applies formatting strategies to function signatures.
-type Formatter struct {
-	config     config.Settings
-	strategies []Strategy
+// Formatter formats one kind of signature.
+type Formatter interface {
+	// Check returns the signature's new text, or "" when no change is
+	// warranted.
+	Check(loader *source.Loader, sig *domain.Signature) string
 }
 
-// New creates a new Formatter with configured strategies.
-func New(cfg config.Settings, renderer *render.Renderer) *Formatter {
-	builder := NewBuilder(cfg, renderer)
-
-	return &Formatter{
-		config: cfg,
-		strategies: []Strategy{
-			NewCollapseStrategy(cfg, renderer),
-			NewParamGroupStrategy(cfg, builder),
-			NewDefinitionPackingStrategy(cfg, builder),
-			NewConsistencyStrategy(builder),
-		},
-	}
+// base holds what every formatter shares.
+type base struct {
+	config config.Settings
+	packer packer
 }
 
-// check applies the strategies and returns the winning output, or "" when
-// no strategy applies. Guard-free: the no-op guard lives in Check.
-func (f *Formatter) check(file *source.File, sig *domain.Signature) string {
-	if sig.FuncType == nil || sig.FuncType.Params == nil {
-		return ""
-	}
-
-	// A tagged struct field already declared on one line that fits the
-	// limit on its own is maximally compact: the overflow (if any) is the
-	// tag's doing, not the signature's. Rewriting would split a compact
-	// one-liner without fixing the line — churn. Tagless signatures keep
-	// the historical behavior (long one-liners get split).
-	if sig.SuffixText != "" && f.isCompactOneLiner(file, sig) {
-		return ""
-	}
-
-	for _, strategy := range f.strategies {
-		newText, applied := strategy.Apply(file, sig)
-		if applied {
-			return newText
-		}
-	}
-
-	return ""
+func newBase(cfg config.Settings, r *render.Renderer) base {
+	return base{config: cfg, packer: packer{config: cfg, renderer: r}}
 }
 
-// isCompactOneLiner reports whether the signature is already declared on
-// a single line that fits the limit WITHOUT its suffix (struct tag).
-func (f *Formatter) isCompactOneLiner(file *source.File, sig *domain.Signature) bool {
-	fset := file.Fset()
-	startLine := fset.Position(sig.Start).Line
-	endLine := fset.Position(sig.End).Line
-	if startLine != endLine {
-		return false
-	}
-	baseIndentLen := text.VisualLength(file.Indent(sig.Start), f.config.TabWidth)
-	oneLineLen := text.VisualLength(sig.OneLineText, f.config.TabWidth)
-	return baseIndentLen+oneLineLen <= f.config.MaxLineLen
-}
-
-// Check determines if a signature needs formatting changes: it applies
-// the strategies and returns the new formatted text, or "" when no
-// change is warranted. Two guards suppress the diagnostic:
+// check runs the formatter-specific propose function under the shared
+// guards:
 //
 //   - comment preservation: the renderer rebuilds the signature from the
 //     AST alone, so any comment inside the rewritten range would be
 //     silently dropped. Signatures whose original source contains a
 //     comment are left untouched.
-//   - no-op guard: a strategy whose output equals the existing source
-//     (modulo the first line's leading indentation) must not be reported.
+//   - no-op guard: output equal to the existing source (modulo the first
+//     line's leading indentation) is not reported.
 //
-// The loader caches file bytes per pass: the guards and every strategy
-// share one read instead of hitting the disk per lookup. When the source
-// cannot be read the guards fail open (the diagnostic is kept).
-func (f *Formatter) Check(loader *source.Loader, sig *domain.Signature) string {
+// The loader caches file bytes per pass. When the source cannot be read
+// the guards fail open (the diagnostic is kept).
+func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*source.File, *domain.Signature) string) string {
+	if sig.FuncType == nil || sig.FuncType.Params == nil {
+		return ""
+	}
 	file := loader.Load(sig.Start)
-	newText := f.check(file, sig)
+	newText := propose(file, sig)
 	if newText == "" {
 		return ""
 	}
@@ -109,6 +76,58 @@ func (f *Formatter) Check(loader *source.Loader, sig *domain.Signature) string {
 	return newText
 }
 
+// format is the decision every kind shares: collapse to one line when the
+// signature fits, otherwise pack it when packing is wanted. packKind is the
+// kind's own packing switch (pack-interface-methods, pack-struct-fields).
+func (b base) format(file *source.File, sig *domain.Signature, packKind bool) string {
+	if b.fitsOneLine(file, sig) {
+		if b.isOneLine(file, sig) {
+			return ""
+		}
+		return sig.OneLineText
+	}
+	if len(b.config.ParamGroups) > 0 || packKind || !paramsOnSeparateLines(file.Fset(), sig.FuncType.Params.List) {
+		return b.packer.pack(file, sig)
+	}
+	return ""
+}
+
+// fitsOneLine reports whether the one-line form, plus its suffix (struct
+// tag), fits the limit at the signature's indentation.
+func (b base) fitsOneLine(file *source.File, sig *domain.Signature) bool {
+	indentLen := text.VisualLength(file.Indent(sig.Start), b.config.TabWidth)
+	oneLineLen := text.VisualLength(sig.OneLineText, b.config.TabWidth)
+	suffixLen := text.VisualLength(sig.SuffixText, b.config.TabWidth)
+	return indentLen+oneLineLen+suffixLen <= b.config.MaxLineLen
+}
+
+func (b base) isOneLine(file *source.File, sig *domain.Signature) bool {
+	fset := file.Fset()
+	return fset.Position(sig.Start).Line == fset.Position(sig.End).Line
+}
+
+// paramsOnSeparateLines reports whether every parameter starts on its own
+// line (one per line). A mixed layout is reformatted.
+func paramsOnSeparateLines(fset *token.FileSet, params []*ast.Field) bool {
+	if len(params) <= 1 {
+		return true
+	}
+	firstLine := fset.Position(fieldStart(params[0])).Line
+	for _, f := range params[1:] {
+		if fset.Position(fieldStart(f)).Line == firstLine {
+			return false
+		}
+	}
+	return true
+}
+
+func fieldStart(f *ast.Field) token.Pos {
+	if len(f.Names) > 0 {
+		return f.Names[0].Pos()
+	}
+	return f.Type.Pos()
+}
+
 // containsComment reports whether the signature's original source text
 // contains a line (`//`) or block (`/*`) comment marker. Signatures contain
 // only identifiers, types, and punctuation — never string literals — so the
@@ -123,7 +142,7 @@ func containsComment(src string) bool {
 }
 
 // normalizeFirstLineIndent trims leading whitespace of the first line: the
-// builder re-derives indentation from the file, and a signature starting at
+// packer re-derives indentation from the file, and a signature starting at
 // column 0 vs column 1 renders identically apart from that prefix.
 func normalizeFirstLineIndent(s string) string {
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
