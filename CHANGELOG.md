@@ -54,6 +54,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collapses to `func(a int, b string)` instead of `func( a int, b string, )`,
   and raw-string tags keep their spaces. Found by running `sigfmt -fix` on
   `golang.org/x/tools`, where it broke `go/ast/inspector/iter.go`.
+- **Files with `//go:build unix` or a custom tag were silently skipped.**
+  The build-constraint check evaluated tags against the default build
+  context, which never sets `unix` or user tags such as `integration`, so
+  those files produced no diagnostics even when golangci-lint loaded them
+  with `run.build-tags`. A file is now skipped only when no value of the
+  unknown tags satisfies its constraint (`//go:build ignore` and
+  `//go:build windows` on Linux are still skipped). Generated-file
+  detection now uses `ast.IsGenerated` from the standard library.
 - **Packed signatures no longer run past `max-line-len`.** The packer did
   not count the closing `)` and the results on the last line, nor the comma
   that ends a wrapped line, so a packed line could end up several columns
