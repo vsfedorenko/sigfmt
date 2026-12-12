@@ -17,17 +17,19 @@ type ComplexInterface interface {
 
 	// Long method - should remain split
 	ProcessWithVeryLongNameAndManyParameters(parameterOne string,
-		parameterTwo string, parameterThree string, parameterFour string) error // want "Signature can be formatted more compactly"
+		parameterTwo string, parameterThree string,
+		parameterFour string) error // want "Signature can be formatted more compactly"
 
 	// Method with context
 	ProcessWithContext(ctx context.Context, parameterOne string,
-		parameterTwo string, parameterThree string, parameterFour string) error // want "Signature can be formatted more compactly"
+		parameterTwo string, parameterThree string,
+		parameterFour string) error // want "Signature can be formatted more compactly"
 
 	// Very many parameters
 	ProcessManyParams(parameterOne string, parameterTwo string,
 		parameterThree string, parameterFour string,
-		parameterFive string, parameterSix string, parameterSeven string,
-		parameterEight string) error // want "Signature can be formatted more compactly"
+		parameterFive string, parameterSix string,
+		parameterSeven string, parameterEight string) error // want "Signature can be formatted more compactly"
 
 	// Method with multiple return values - should be collapsed
 	GetMultiple(id string) (string, error) // want "Signature can be formatted more compactly"
@@ -69,10 +71,9 @@ type VariadicInterface interface {
 type HandlerInterface interface {
 	Handle(ctx context.Context, handler func(string) error) error // want "Signature can be formatted more compactly"
 
-	// No diagnostic: already single-line and within the limit — a "more
-	// compact" fix would be a byte-identical no-op (suppressed by the
-	// no-op guard in Formatter.CheckWithSource).
-	HandleMultiple(ctx context.Context, handlers ...func(string) error) error
+	// One column over the limit once ") error" is counted (81): packed.
+	HandleMultiple(ctx context.Context,
+		handlers ...func(string) error) error // want "Signature can be formatted more compactly"
 }
 
 // Empty interface.

@@ -12,7 +12,8 @@ type PackConstraint interface {
 // parameters whose packed form still exceeds max-line-len: the packer must
 // wrap parameters across lines without touching the type-parameter list.
 type GenericInterfaceMethodPack[T PackConstraint, U comparable] interface {
-	FindWithAVeryLongMethodNameName(ctx context.Context, id U, filters map[string][]string, options map[string]bool, metadata map[string]map[string]string) (T, error) // want "Signature can be formatted more compactly"
+	FindWithAVeryLongMethodNameName(ctx context.Context, id U, filters map[string][]string, options map[string]bool,
+		metadata map[string]map[string]string) (T, error) // want "Signature can be formatted more compactly"
 }
 
 // GenericStructFieldsPack checks func-type struct fields on a generic struct:

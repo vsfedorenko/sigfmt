@@ -65,7 +65,8 @@ func ComplexCase() {
 		Simple func() error
 
 		// This long field should remain split
-		VeryLongHandler func(parameterWithVeryLongName string, anotherParameterWithVeryLongName string, yetAnotherParameterWithVeryLongName string) error // want "Signature can be formatted more compactly"
+		VeryLongHandler func(parameterWithVeryLongName string, anotherParameterWithVeryLongName string,
+			yetAnotherParameterWithVeryLongName string) error // want "Signature can be formatted more compactly"
 	}
 	_ = LocalStruct{}
 }
