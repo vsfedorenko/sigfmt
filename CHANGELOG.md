@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Struct and interface types written inline are checked.** Only named
+  types (`type S struct { ... }`) used to be checked, so a func field in a
+  table-test struct, a `var x interface { ... }` or a struct nested in
+  another struct was never reported. Inline types spread over several lines
+  are now checked the same way. A type written on one line is left alone,
+  and one inside a function signature is still formatted as part of that
+  signature, so two fixes never overlap.
+
 ### Changed
 - **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
   and `golang.org/x/tools` v0.50+ requires Go 1.26, which blocked every
