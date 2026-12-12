@@ -111,9 +111,12 @@ func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList
 		if sig := extract(pass.Fset, field.Names, ft); sig != nil {
 			// A struct tag sits after the signature on its last line. The
 			// rewrite never touches it, but its width must count against
-			// the line budget (the space separator included).
+			// the line budget (the space separator included). The
+			// formatter replaces this with the line's real text when it
+			// can read the file.
 			if field.Tag != nil {
 				sig.SuffixText = " " + field.Tag.Value
+				sig.Tagged = true
 			}
 			p.checkAndReport(pass, sig, formatter, loader)
 		}

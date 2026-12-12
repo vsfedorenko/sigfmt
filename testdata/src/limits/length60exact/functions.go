@@ -1,16 +1,16 @@
 package length60exact
 
-// FuncFit: sig length = 60 -> must collapse (inclusive limit).
+// FuncFit: line length with " {" = 60 -> must collapse (inclusive limit).
 func FuncFit(
-	xxxxxxxxxxxxxxxxxxxxxxxxxxx int,
+	xxxxxxxxxxxxxxxxxxxxxxxxx int,
 	second string,
 ) { // want "Signature can be formatted more compactly"
 	_ = second
 }
 
-// FuncOver: sig length = 61 -> must stay multi-line.
+// FuncOver: line length with " {" = 61 -> must stay multi-line.
 func FuncOver(
-	xxxxxxxxxxxxxxxxxxxxxxxxxxx int,
+	xxxxxxxxxxxxxxxxxxxxxxxxx int,
 	second string,
 ) {
 	_ = second

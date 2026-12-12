@@ -2,14 +2,14 @@ package length60exact
 
 type R struct{}
 
-// MethFit: sig length incl receiver = 60 -> must collapse (inclusive limit).
-func (r *R) MethFit(xxxxxxxxxxxxxxxxxxxx int, second string) { // want "Signature can be formatted more compactly"
+// MethFit: line length incl receiver and " {" = 60 -> must collapse (inclusive limit).
+func (r *R) MethFit(xxxxxxxxxxxxxxxxxx int, second string) { // want "Signature can be formatted more compactly"
 	_ = r
 }
 
-// MethOver: sig length incl receiver = 61 -> must stay multi-line.
+// MethOver: line length incl receiver and " {" = 61 -> must stay multi-line.
 func (r *R) MethOver(
-	xxxxxxxxxxxxxxxxxxxx int,
+	xxxxxxxxxxxxxxxxxx int,
 	second string,
 ) {
 	_ = r

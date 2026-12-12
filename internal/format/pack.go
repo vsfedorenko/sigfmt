@@ -55,8 +55,9 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 		return "()"
 	}
 
-	// The first line starts where the `(` sits in the one-line form.
-	startLen := text.VisualLength(baseIndent, p.config.TabWidth) +
+	// The first line starts where the `(` sits in the one-line form, after
+	// whatever precedes the signature on its line.
+	startLen := p.width(sig.PrefixText) +
 		p.width(sig.OneLineText) -
 		p.width(p.renderer.FieldList(fset, fl, "(", ")")) -
 		p.width(results) +
@@ -80,12 +81,12 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 }
 
 // trailerLen returns the room every line must reserve for the trailer.
-// With a field suffix (struct tag) any closed line may become the last one
-// (see lineWriter.close), so each line reserves the tag and the results.
-// Tagless signatures reserve nothing here: only the last field makes room
-// for `)` and the results (lineWriter.add).
+// With a struct tag any closed line may become the last one (see
+// lineWriter.close), so each line reserves the tag and the results.
+// Untagged signatures reserve nothing here: only the last field makes room
+// for `)`, the results and the rest of the line (lineWriter.add).
 func (p packer) trailerLen(sig *domain.Signature, results string) int {
-	if sig.SuffixText == "" {
+	if !sig.Tagged {
 		return 0
 	}
 	return p.width(sig.SuffixText) + p.width(results)

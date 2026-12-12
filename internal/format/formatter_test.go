@@ -61,6 +61,7 @@ func firstSig(t *testing.T, fset *token.FileSet, src string, k kind) *domain.Sig
 				sig = ex.StructField(fset, fl.Names, fl.Type.(*ast.FuncType))
 				if fl.Tag != nil {
 					sig.SuffixText = " " + fl.Tag.Value
+					sig.Tagged = true
 				}
 			}
 		}
@@ -144,7 +145,7 @@ func TestFormatters(t *testing.T) {
 			name: "func/method keeps its receiver",
 			kind: funcDecl, cfg: settings(50),
 			src:  "package p\n\nfunc (s *Server) Handle(alpha int, beta string, gamma float64,\n\tdelta []byte) (int, error) {\n\treturn 0, nil\n}\n",
-			want: "func (s *Server) Handle(alpha int, beta string,\n\tgamma float64, delta []byte) (int, error)",
+			want: "func (s *Server) Handle(alpha int, beta string,\n\tgamma float64,\n\tdelta []byte) (int, error)",
 		},
 		{
 			name: "func/keeps type params",
@@ -243,6 +244,46 @@ func TestFormatters(t *testing.T) {
 			kind: structField, cfg: settings(60),
 			src:  "package p\n\ntype S struct {\n\tH func(alpha int, beta string,\n\t\tgamma float64, deltaWithALongName []byte) (string, error) `json:\"handler,omitempty\"`\n}\n",
 			want: "H func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdeltaWithALongName []byte,\n\t) (string, error)",
+		},
+
+		// The whole line counts: code before the signature and after it.
+		{
+			name: "line/literal is not collapsed past the limit by the code before it",
+			kind: funcLit, cfg: settings(80),
+			src: "package p\n\nfunc F() {\n\tsomeLongVariableNameForTheHandler := func(\n\t\tfirstArgument string,\n\t\tsecondArgument int,\n\t) error {\n\t\treturn nil\n\t}\n\t_ = someLongVariableNameForTheHandler\n}\n",
+		},
+		{
+			name: "line/over-limit literal is packed after the code before it",
+			kind: funcLit, cfg: settings(80),
+			src:  "package p\n\nfunc F() {\n\tsomeLongVariableNameForTheHandler := func(firstArgument string, secondArgument int) error {\n\t\treturn nil\n\t}\n\t_ = someLongVariableNameForTheHandler\n}\n",
+			want: "func(firstArgument string,\n\t\tsecondArgument int) error",
+		},
+		{
+			name: "line/a body's brace counts when collapsing",
+			kind: funcDecl, cfg: settings(39),
+			src: "package p\n\nfunc Fit(\n\talpha int,\n\tbeta string,\n) error {\n\treturn nil\n}\n",
+		},
+		{
+			name: "line/collapses when the line with its brace fits exactly",
+			kind: funcDecl, cfg: settings(40),
+			src:  "package p\n\nfunc Fit(\n\talpha int,\n\tbeta string,\n) error {\n\treturn nil\n}\n",
+			want: "func Fit(alpha int, beta string) error",
+		},
+		{
+			name: "line/a trailing comment does not count",
+			kind: funcDecl, cfg: settings(40),
+			src:  "package p\n\nfunc Fit(alpha int, beta string,\n) { // a comment that runs well past the limit\n}\n",
+			want: "func Fit(alpha int, beta string)",
+		},
+		{
+			name: "line/a one-liner over the limit only because of its body is left alone",
+			kind: funcDecl, cfg: settings(40),
+			src: "package p\n\nfunc F(alpha int, beta string) int { return alpha }\n",
+		},
+		{
+			name: "line/a tag holding // is measured whole",
+			kind: structField, cfg: settings(60),
+			src: "package p\n\ntype S struct {\n\tH func(\n\t\talpha int,\n\t) error `doc:\"http://example.com/some/long/path\"`\n}\n",
 		},
 
 		// The line limit covers everything on a packed line.

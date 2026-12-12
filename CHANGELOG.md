@@ -43,6 +43,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Fixes no longer push a line past `max-line-len` because of the code
+  around the signature.** Widths were measured from the line's indentation
+  to the end of the signature, so the code before a function literal
+  (`handler := func(`, `http.HandleFunc("/", func(`) and the ` {` after a
+  body were not counted. A multi-line literal could be collapsed into a line
+  well over the limit, and a declaration whose line came to the limit plus
+  ` {` was collapsed one or two columns over it. The whole line now counts,
+  trailing comments aside. Function literals whose line already runs past
+  the limit are now reported and packed like declarations.
 - **Fixes no longer produce invalid Go for multi-line type literals.** A
   signature with a struct or interface literal written on several lines,
   such as a constraint `[N interface {\n\t*S\n\tast.Node\n}, S any]` or a

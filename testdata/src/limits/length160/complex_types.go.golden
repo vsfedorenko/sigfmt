@@ -6,9 +6,14 @@ package length160
 func InlineStructShort(s struct{ X, Y int }) { // want "Signature can be formatted more compactly"
 }
 
-// InlineStructLong checks inline struct that does NOT fit on one line (due to names).
+// InlineStructLong: one line with " {" would be 161 columns, so it stays as is.
 // Should remain unchanged (multiline), since this is a regular function.
-func InlineStructLong(param1 struct{ Field1, Field2, Field3 int }, param2 struct{ A, B, C string }, param3 map[string]func(int) error, param4 interface{ M() }) { // want "Signature can be formatted more compactly"
+func InlineStructLong(
+	param1 struct{ Field1, Field2, Field3 int },
+	param2 struct{ A, B, C string },
+	param3 map[string]func(int) error,
+	param4 interface{ M() },
+) {
 }
 
 // MethodWithInlineStructsInterface checks interface method with inline structs.
