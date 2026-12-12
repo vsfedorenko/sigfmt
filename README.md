@@ -65,6 +65,8 @@ The linter analyzes:
   (`struct{ F func() }`) is left as is, and one inside a signature is
   formatted together with that signature
 - **Generics (Go 1.18+)**: Correct handling of type parameters `[T any]`.
+  Type parameters too long for the first line are wrapped onto their own
+  lines
 
 ## 🛠 Installation
 
@@ -790,6 +792,21 @@ gofmt's tag alignment.
       }
       return result
   }
+```
+
+**Long Type Parameter Lists:**
+
+When the type parameters alone push the line past `max-line-len` (with no
+parameters: together with `()` and the results), packing the parameters
+can't help, so the type parameters are wrapped the way gofmt allows: `[` ends
+the first line, they are packed on indented lines, and `]` closes them before
+the parameters. This applies even when the parameters are written one per
+line. Type parameters that you already wrapped are kept wrapped.
+```diff
+- func Reduce[KeyTypeParameter comparable, ValueTypeParameter any, AccumulatorTypeParameter Number](keys []KeyTypeParameter, acc AccumulatorTypeParameter) ValueTypeParameter {
++ func Reduce[
++     KeyTypeParameter comparable, ValueTypeParameter any, AccumulatorTypeParameter Number,
++ ](keys []KeyTypeParameter, acc AccumulatorTypeParameter) ValueTypeParameter {
 ```
 
 **Generic Interfaces:**
