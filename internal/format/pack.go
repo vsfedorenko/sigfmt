@@ -62,12 +62,13 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 		p.width(results) +
 		1
 
-	w := p.newLineWriter(indent, baseIndent, startLen, p.trailerLen(sig, results))
+	closeTrailerLen := p.width(sig.SuffixText) + p.width(results)
+	w := p.newLineWriter(indent, baseIndent, startLen, p.trailerLen(sig, results), closeTrailerLen)
 
 	for i := 0; i < len(fl.List); {
 		n, isGroup := p.groupAt(fset, fl.List, i)
-		for _, f := range fl.List[i : i+n] {
-			w.add(p.renderField(fset, f))
+		for j, f := range fl.List[i : i+n] {
+			w.add(p.renderField(fset, f), i+j == len(fl.List)-1)
 		}
 		i += n
 		if isGroup && i < len(fl.List) && !w.fits(p.remainingLen(fset, fl.List[i:])) {
@@ -78,10 +79,11 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 	return w.close(")")
 }
 
-// trailerLen returns the visual length of everything that lands on the
-// last line after the rewritten range: the field suffix (struct tag) and,
-// when a suffix exists, the results that precede it. For tagless
-// signatures it returns 0, keeping the historical packing budget.
+// trailerLen returns the room every line must reserve for the trailer.
+// With a field suffix (struct tag) any closed line may become the last one
+// (see lineWriter.close), so each line reserves the tag and the results.
+// Tagless signatures reserve nothing here: only the last field makes room
+// for `)` and the results (lineWriter.add).
 func (p packer) trailerLen(sig *domain.Signature, results string) int {
 	if sig.SuffixText == "" {
 		return 0
@@ -149,21 +151,29 @@ type lineWriter struct {
 	// last line (results, struct tag). Every line the writer may close
 	// must leave room for it.
 	trailerLen int
+	// closeTrailerLen is what follows the closing bracket on the last
+	// line (results, struct tag), whether or not trailerLen reserves it
+	// on every line. close checks it before closing on a wrapped line.
+	closeTrailerLen int
 }
 
-func (p packer) newLineWriter(indent, parentIndent string, startLen, trailerLen int) *lineWriter {
+func (p packer) newLineWriter(indent, parentIndent string, startLen, trailerLen, closeTrailerLen int) *lineWriter {
 	w := &lineWriter{
-		p:            p,
-		indent:       indent,
-		parentIndent: parentIndent,
-		lineLen:      startLen,
-		trailerLen:   trailerLen,
+		p:               p,
+		indent:          indent,
+		parentIndent:    parentIndent,
+		lineLen:         startLen,
+		trailerLen:      trailerLen,
+		closeTrailerLen: closeTrailerLen,
 	}
 	w.line.WriteString("(")
 	return w
 }
 
-func (w *lineWriter) add(s string) {
+// add appends a field. last marks the final field: the closing bracket
+// and the trailer follow it, so it moves to a new line when they would not
+// fit after it.
+func (w *lineWriter) add(s string, last bool) {
 	sLen := w.p.width(s)
 	current := w.line.String()
 	needsComma := current != "(" && current != w.indent
@@ -172,10 +182,17 @@ func (w *lineWriter) add(s string) {
 	if needsComma {
 		want += 2
 	}
-	// For tagged fields any closed line may be the last one: reserve room
-	// for the trailer and the closing bracket.
-	if w.trailerLen > 0 {
+	switch {
+	case w.trailerLen > 0:
+		// For tagged fields any closed line may be the last one: reserve
+		// room for the trailer and the closing bracket.
 		want += w.trailerLen + 1
+	case last:
+		// The closing bracket and the results follow the last field.
+		want += w.closeTrailerLen + 1
+	default:
+		// A comma follows: either the line ends with it or more fields do.
+		want++
 	}
 
 	if want > w.p.config.MaxLineLen && current != w.indent {
@@ -207,19 +224,15 @@ func (w *lineWriter) newLine(indent string) {
 	w.lineLen = w.p.width(indent)
 }
 
-// fits reports whether n more characters (after ", ") fit on this line,
-// trailer included for tagged fields.
+// fits reports whether the remaining fields, n characters after ", ",
+// fit on this line together with the closing bracket and the trailer.
 func (w *lineWriter) fits(n int) bool {
-	want := w.lineLen + 2 + n
-	if w.trailerLen > 0 {
-		want += w.trailerLen + 1
-	}
-	return want <= w.p.config.MaxLineLen
+	return w.lineLen+2+n+1+w.closeTrailerLen <= w.p.config.MaxLineLen
 }
 
 func (w *lineWriter) close(closeBracket string) string {
-	if w.trailerLen > 0 && len(w.lines) > 0 &&
-		w.lineLen+w.p.width(closeBracket)+w.trailerLen > w.p.config.MaxLineLen {
+	if len(w.lines) > 0 &&
+		w.lineLen+w.p.width(closeBracket)+w.closeTrailerLen > w.p.config.MaxLineLen {
 		// Closing here would overflow once the trailer is appended: put
 		// the closing bracket on the parent-indent line instead.
 		w.line.WriteString(",")

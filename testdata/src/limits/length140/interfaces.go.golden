@@ -16,7 +16,8 @@ type ComplexInterface interface {
 	Get(id string) error // want "Signature can be formatted more compactly"
 
 	// Long method - should remain split
-	ProcessWithVeryLongNameAndManyParameters(parameterOne string, parameterTwo string, parameterThree string, parameterFour string) error // want "Signature can be formatted more compactly"
+	ProcessWithVeryLongNameAndManyParameters(parameterOne string, parameterTwo string, parameterThree string,
+		parameterFour string) error // want "Signature can be formatted more compactly"
 
 	// Method with context
 	ProcessWithContext(ctx context.Context, parameterOne string, parameterTwo string, parameterThree string, parameterFour string) error // want "Signature can be formatted more compactly"

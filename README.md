@@ -442,6 +442,11 @@ The linter calculates visual width considering:
 - Type parameter length (for generics)
 - Return type length
 - Struct tags on function-typed fields
+- When packing: the closing `)`, the results after it and the comma that ends
+  each wrapped line. A packed parameter line never runs past `max-line-len`;
+  when `)` and the results don't fit after the last parameter, that parameter
+  moves to a new line, and if they don't fit there either, `)` gets a line of
+  its own
 - Comment preservation: signatures with internal comments are skipped entirely (see Comment Preservation above)
 
 **Example:**

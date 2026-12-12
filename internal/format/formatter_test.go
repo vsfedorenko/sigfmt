@@ -245,6 +245,26 @@ func TestFormatters(t *testing.T) {
 			want: "H func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdeltaWithALongName []byte,\n\t) (string, error)",
 		},
 
+		// The line limit covers everything on a packed line.
+		{
+			name: "limit/last param wraps when ) and results would overflow",
+			kind: interfaceMethod, cfg: settings(60),
+			src:  "package p\n\ntype I interface {\n\tDoThing(alpha string, beta string, gamma string) error\n}\n",
+			want: "DoThing(alpha string, beta string,\n\t\tgamma string) error",
+		},
+		{
+			name: "limit/trailing comma counts on a wrapped line",
+			kind: interfaceMethod, cfg: settings(40),
+			src:  "package p\n\ntype I interface {\n\tM(q1 int, q2 int, q3 int, pp1 int, pp2 int, p3 int, z int)\n}\n",
+			want: "M(q1 int, q2 int, q3 int,\n\t\tpp1 int, pp2 int,\n\t\tp3 int, z int)",
+		},
+		{
+			name: "limit/results too long for a param line get their own line",
+			kind: interfaceMethod, cfg: settings(50),
+			src:  "package p\n\ntype I interface {\n\tM(alpha string, beta string) (resultOne string, resultTwo error)\n}\n",
+			want: "M(alpha string,\n\t\tbeta string,\n\t) (resultOne string, resultTwo error)",
+		},
+
 		// Guards shared by every formatter.
 		{
 			name: "guard/comment inside the signature blocks the fix",

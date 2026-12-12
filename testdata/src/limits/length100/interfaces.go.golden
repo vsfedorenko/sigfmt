@@ -54,7 +54,8 @@ type MultiGenericInterface[K comparable, V any] interface {
 // Very long interface method (should not be collapsed).
 type VeryLongInterface interface {
 	VeryLongMethodNameThatShouldNotBeCollapsed(parameterWithVeryLongName string,
-		anotherParameterWithVeryLongName string, yetAnotherParameterWithVeryLongName string) error // want "Signature can be formatted more compactly"
+		anotherParameterWithVeryLongName string,
+		yetAnotherParameterWithVeryLongName string) error // want "Signature can be formatted more compactly"
 }
 
 // Interface with variadic parameters.
