@@ -163,6 +163,17 @@ func TestMethodAndStructFieldEdgeInputs(t *testing.T) {
 		assert.Nil(t, e.Method(fset, names, ft), "invalid pos -> nil")
 	})
 
+	t.Run("parenthesized results set diagPos", func(t *testing.T) {
+		ftRes := &ast.FuncType{
+			Params:  &ast.FieldList{Opening: token.Pos(5), Closing: token.Pos(7)},
+			Results: &ast.FieldList{Opening: token.Pos(9), Closing: token.Pos(20)},
+		}
+		names := []*ast.Ident{{Name: "M", NamePos: token.Pos(1)}}
+		sig := e.Method(fset, names, ftRes)
+		require.NotNil(t, sig)
+		assert.Equal(t, token.Pos(20), sig.DiagPos, "diagPos is the results closing paren")
+	})
+
 	t.Run("func type without results closing", func(t *testing.T) {
 		ftNoRes := &ast.FuncType{Params: &ast.FieldList{Opening: token.Pos(5), Closing: token.Pos(7)}}
 		names := []*ast.Ident{{Name: "M", NamePos: token.Pos(1)}}

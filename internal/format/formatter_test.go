@@ -179,6 +179,12 @@ func TestFormatters(t *testing.T) {
 			want: "Do(alpha int, beta string, gamma float64,\n\t\tdelta []byte) error",
 		},
 		{
+			name: "interface/unnamed params are packed",
+			kind: interfaceMethod, cfg: settings(40),
+			src:  "package p\n\ntype I interface {\n\tDo(\n\t\tint,\n\t\tstring,\n\t\tfloat64,\n\t\t[]byte,\n\t\tmap[string]int,\n\t) error\n}\n",
+			want: "Do(int, string, float64, []byte,\n\t\tmap[string]int) error",
+		},
+		{
 			name: "interface/not packed when switched off",
 			kind: interfaceMethod, cfg: settings(60, noPacking),
 			src: "package p\n\ntype I interface {\n\tDo(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdelta []byte,\n\t) error\n}\n",
@@ -218,6 +224,25 @@ func TestFormatters(t *testing.T) {
 			kind: structField, cfg: settings(80),
 			src:  "package p\n\ntype S struct {\n\tH func(ctx any, request any, response any, options map[string]any, extra []byte, verbose bool) (string, error) `json:\"h\"`\n}\n",
 			want: "H func(ctx any, request any, response any,\n\t\toptions map[string]any, extra []byte,\n\t\tverbose bool) (string, error)",
+		},
+
+		{
+			name: "field/space-indented source keeps spaces",
+			kind: structField, cfg: settings(60),
+			src:  "package p\n\ntype S struct {\n    Handler func(alpha int, beta string,\n        gamma float64, delta []byte) error\n}\n",
+			want: "Handler func(alpha int, beta string, gamma float64,\n        delta []byte) error",
+		},
+		{
+			name: "field/param groups with a tag",
+			kind: structField, cfg: settings(70, groups([]string{"context.Context", "*sql.Tx"})),
+			src:  "package p\n\ntype S struct {\n\tH func(\n\t\tctx context.Context,\n\t\ttx *sql.Tx,\n\t\tquery string,\n\t\targs []any,\n\t) error `json:\"h\"`\n}\n",
+			want: "H func(ctx context.Context, tx *sql.Tx,\n\t\tquery string, args []any) error",
+		},
+		{
+			name: "field/tag too long for the last line moves ) to its own line",
+			kind: structField, cfg: settings(60),
+			src:  "package p\n\ntype S struct {\n\tH func(alpha int, beta string,\n\t\tgamma float64, deltaWithALongName []byte) (string, error) `json:\"handler,omitempty\"`\n}\n",
+			want: "H func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdeltaWithALongName []byte,\n\t) (string, error)",
 		},
 
 		// Guards shared by every formatter.

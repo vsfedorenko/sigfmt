@@ -6,8 +6,10 @@
 //   - Collapse: a multi-line signature that fits within max-line-len on a
 //     single line is collapsed to one line.
 //   - Pack: a signature that cannot fit on one line is reformatted with
-//     multiple parameters per line (interfaces and struct fields are packed
-//     aggressively; function declarations preserve parameter grouping).
+//     multiple parameters per line. Interface methods and struct fields are
+//     packed by default; a function written one parameter per line is kept
+//     as it is, and any other long layout is packed. Each kind has its own
+//     formatter in internal/format.
 //
 // Every finding carries a suggested fix, so drivers that support -fix
 // (the standalone CLI, golangci-lint --fix) rewrite the signature in place.
@@ -18,16 +20,25 @@
 //
 // # golangci-lint plugin
 //
-// sigfmt registers itself as a golangci-lint custom plugin via
-// github.com/golangci/plugin-module-register. Configure it in .golangci.yml:
+// sigfmt registers itself as a golangci-lint v2 module plugin via
+// github.com/golangci/plugin-module-register. Build a custom binary with
+// golangci-lint custom, listing the module in .custom-gcl.yml:
 //
 //	plugins:
 //	  - module: github.com/vsfedorenko/sigfmt
 //
+// then enable and configure it in .golangci.yml:
+//
+//	version: "2"
 //	linters:
+//	  enable:
+//	    - sigfmt
 //	  settings:
-//	    sigfmt:
-//	      max-line-len: 120
+//	    custom:
+//	      sigfmt:
+//	        type: "module"
+//	        settings:
+//	          max-line-len: 120
 //
 // Recognized settings (all optional; defaults in parentheses):
 //
