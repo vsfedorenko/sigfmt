@@ -70,6 +70,9 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 	if containsComment(original) {
 		return "" // rewriting would drop the comment — leave the signature alone
 	}
+	if b.hasMultiLineLiteral(file.Fset(), sig.FuncType) {
+		return "" // gofmt would put the literal back on several lines
+	}
 	if normalizeFirstLineIndent(original) == normalizeFirstLineIndent(newText) {
 		return "" // no-op fix — the source is already in the target shape
 	}
@@ -126,6 +129,52 @@ func fieldStart(f *ast.Field) token.Pos {
 		return f.Names[0].Pos()
 	}
 	return f.Type.Pos()
+}
+
+// oneLineLiteralMax is gofmt's size limit for a struct or interface
+// literal kept on one line (go/printer isOneLineFieldList).
+const oneLineLiteralMax = 30
+
+// hasMultiLineLiteral reports whether the signature holds a struct or
+// interface type literal that gofmt always prints on several lines: more
+// than one field or method, a tag, or a single entry over gofmt's size
+// limit. The renderer writes every type on one line, so rewriting such a
+// signature would give a fix that gofmt undoes (or, before the renderer
+// joined elements with ";", invalid Go) — leave it alone.
+func (b base) hasMultiLineLiteral(fset *token.FileSet, ft *ast.FuncType) bool {
+	found := false
+	ast.Inspect(ft, func(n ast.Node) bool {
+		var fl *ast.FieldList
+		switch t := n.(type) {
+		case *ast.StructType:
+			fl = t.Fields
+		case *ast.InterfaceType:
+			fl = t.Methods
+		}
+		if fl != nil && !b.fitsOneLineLiteral(fset, fl) {
+			found = true
+		}
+		return !found
+	})
+	return found
+}
+
+// fitsOneLineLiteral mirrors gofmt's rule for keeping a struct or
+// interface literal on one line: empty, or one entry with no tag whose
+// type, plus one column when it has names, is at most 30 columns.
+func (b base) fitsOneLineLiteral(fset *token.FileSet, fl *ast.FieldList) bool {
+	switch {
+	case len(fl.List) == 0:
+		return true
+	case len(fl.List) > 1 || fl.List[0].Tag != nil:
+		return false
+	}
+	f := fl.List[0]
+	size := len(b.packer.renderer.Node(fset, f.Type))
+	if len(f.Names) > 0 {
+		size++ // gofmt counts the names as one blank
+	}
+	return size <= oneLineLiteralMax
 }
 
 // containsComment reports whether the signature's original source text
