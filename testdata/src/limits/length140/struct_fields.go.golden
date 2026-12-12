@@ -16,7 +16,8 @@ type MultiHandler struct {
 	OnStop func() error
 
 	// Long field - should remain split
-	ProcessWithVeryLongNameAndManyParameters func(parameterOne string, parameterTwo string, parameterThree string, parameterFour string) error // want "Signature can be formatted more compactly"
+	ProcessWithVeryLongNameAndManyParameters func(parameterOne string, parameterTwo string, parameterThree string,
+		parameterFour string) error // want "Signature can be formatted more compactly"
 
 	// Field with multiple return values - should be collapsed
 	GetData func(key string) (string, error) // want "Signature can be formatted more compactly"

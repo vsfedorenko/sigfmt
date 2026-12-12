@@ -17,7 +17,8 @@ type MultiHandler struct {
 
 	// Long field - should remain split
 	OnProcessWithVeryLongNameAndManyParameters func(parameterOne string,
-		parameterTwo string, parameterThree string, parameterFour string) error // want "Signature can be formatted more compactly"
+		parameterTwo string, parameterThree string,
+		parameterFour string) error // want "Signature can be formatted more compactly"
 
 	// Field with multiple return values - should be collapsed
 	GetData func(key string) (string, error) // want "Signature can be formatted more compactly"
@@ -112,8 +113,7 @@ type HigherOrderHandler struct {
 type CallbackHandler struct {
 	Process func(callback func(string) error) error // want "Signature can be formatted more compactly"
 
-	// No diagnostic: already single-line and within the limit — a "more
-	// compact" fix would be a byte-identical no-op (suppressed by the
-	// no-op guard in Formatter.CheckWithSource).
-	ProcessMultiple func(callback func(string) error, fallback func() error) error
+	// Over the limit once ") error" is counted: packed.
+	ProcessMultiple func(callback func(string) error,
+		fallback func() error) error // want "Signature can be formatted more compactly"
 }

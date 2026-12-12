@@ -54,6 +54,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collapses to `func(a int, b string)` instead of `func( a int, b string, )`,
   and raw-string tags keep their spaces. Found by running `sigfmt -fix` on
   `golang.org/x/tools`, where it broke `go/ast/inspector/iter.go`.
+- **Packed signatures no longer run past `max-line-len`.** The packer did
+  not count the closing `)` and the results on the last line, nor the comma
+  that ends a wrapped line, so a packed line could end up several columns
+  over the limit, and a one-line signature just over the limit could be left
+  as it was. Now the last parameter moves to a new line when `)` and the
+  results don't fit after it, and `)` gets a line of its own when they don't
+  fit there either. Some packed signatures change shape: run `sigfmt -fix`
+  once after upgrading. On `golang.org/x/tools` at `max-line-len: 100` the
+  old fixes left 6 lines over the limit; the new ones leave none.
 - CI coverage upload never ran: its condition compared the matrix value
   `1.25.13` against `1.25`.
 - A packed function literal is emitted as `func(` instead of `func (`, so
