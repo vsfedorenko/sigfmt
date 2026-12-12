@@ -59,6 +59,10 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 		return ""
 	}
 	file := loader.Load(sig.Start)
+	if file.OK {
+		sig.PrefixText = file.LinePrefix(sig.Start)
+		sig.SuffixText = file.LineSuffix(sig.End)
+	}
 	newText := propose(file, sig)
 	if newText == "" {
 		return ""
@@ -83,10 +87,14 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 // signature fits, otherwise pack it when packing is wanted. packKind is the
 // kind's own packing switch (pack-interface-methods, pack-struct-fields).
 func (b base) format(file *source.File, sig *domain.Signature, packKind bool) string {
-	if b.fitsOneLine(file, sig) {
-		if b.isOneLine(file, sig) {
-			return ""
-		}
+	if b.isOneLine(file, sig) && b.prefixLen(sig)+b.width(sig.OneLineText) <= b.config.MaxLineLen {
+		// Already on one line, and the line fits up to the end of the
+		// signature: any overflow is the doing of what follows it (a
+		// struct tag, a one-line body). Splitting the signature would not
+		// be the fix for that.
+		return ""
+	}
+	if b.fitsOneLine(sig) {
 		return sig.OneLineText
 	}
 	if len(b.config.ParamGroups) > 0 || packKind || !paramsOnSeparateLines(file.Fset(), sig.FuncType.Params.List) {
@@ -95,14 +103,17 @@ func (b base) format(file *source.File, sig *domain.Signature, packKind bool) st
 	return ""
 }
 
-// fitsOneLine reports whether the one-line form, plus its suffix (struct
-// tag), fits the limit at the signature's indentation.
-func (b base) fitsOneLine(file *source.File, sig *domain.Signature) bool {
-	indentLen := text.VisualLength(file.Indent(sig.Start), b.config.TabWidth)
-	oneLineLen := text.VisualLength(sig.OneLineText, b.config.TabWidth)
-	suffixLen := text.VisualLength(sig.SuffixText, b.config.TabWidth)
-	return indentLen+oneLineLen+suffixLen <= b.config.MaxLineLen
+// fitsOneLine reports whether the whole line fits the limit with the
+// signature on it in one-line form: the code before it, the signature and
+// the code after it (a body's ` {`, a struct tag).
+func (b base) fitsOneLine(sig *domain.Signature) bool {
+	return b.prefixLen(sig)+b.width(sig.OneLineText)+b.width(sig.SuffixText) <= b.config.MaxLineLen
 }
+
+// prefixLen is the visual width of the line before the signature.
+func (b base) prefixLen(sig *domain.Signature) int { return b.width(sig.PrefixText) }
+
+func (b base) width(s string) int { return text.VisualLength(s, b.config.TabWidth) }
 
 func (b base) isOneLine(file *source.File, sig *domain.Signature) bool {
 	fset := file.Fset()

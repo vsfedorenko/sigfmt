@@ -447,8 +447,14 @@ line, and gofmt would undo the fix. Smaller literals collapse the gofmt way,
 for example `cfg struct{ A int }`.
 
 #### Width Calculation
-The linter calculates visual width considering:
+The linter measures the whole line the signature sits on, considering:
 - Tab expansion (`tab-width`, default 8)
+- Code before the signature on its first line, such as `handler := ` before a
+  function literal or the call it is passed to
+- Code after the signature on its last line: a function body's ` {`, a struct
+  tag, the `)` closing a call. A trailing comment does not count. A signature
+  already on one line that fits up to its last character is left alone even if
+  a one-line body after it runs past the limit
 - Receiver length (for methods)
 - Type parameter length (for generics)
 - Return type length

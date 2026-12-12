@@ -20,10 +20,17 @@ type Signature struct {
 	OneLineText string
 	FuncType    *ast.FuncType
 
-	// SuffixText is the source text that follows End on the signature's last
-	// line but is NOT part of the rewritten range — today, a struct tag
-	// (` `json:"..."``). It is never emitted or modified; its only role is
-	// length budgeting, so a collapsed or packed line keeps the whole
-	// construct (signature + suffix) within the line limit.
+	// PrefixText is the source text before Start on the signature's first
+	// line: the indentation, plus any code before it, such as `x := ` before
+	// a function literal. SuffixText is the code after End on its last line,
+	// trailing comment left out: a function body's ` {`, a struct tag, the
+	// `)` closing a call. Neither is emitted or modified; they only budget
+	// line length, so a collapsed or packed signature keeps its whole line
+	// within the limit. The formatters fill both from the source file.
+	PrefixText string
 	SuffixText string
+
+	// Tagged marks a struct field with a tag. Its tag ends whichever line
+	// the signature closes on, so every packed line reserves room for it.
+	Tagged bool
 }
