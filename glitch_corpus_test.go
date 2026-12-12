@@ -46,6 +46,10 @@ var glitchCorpus = []string{
 
 	// Single very long parameter (no split possible inside one param).
 	"package g\n\nfunc OneHuge(\n\tparam map[string]map[int][]func(string) (map[string]error, error),\n) error {\n\treturn nil\n}\n",
+
+	// Type params too long for the first line, with and without params
+	// (type-param wrapping path).
+	"package g\n\nfunc Wrap[FirstKeyTypeParameter comparable, SecondValueTypeParameter any, ThirdAccumulatorTypeParameterName ~int | ~int64](a FirstKeyTypeParameter, b SecondValueTypeParameter) {\n}\n\nfunc WrapNoParams[FirstKeyTypeParameter comparable, SecondValueTypeParameter any, ThirdAccumulatorTypeParameterName ~int]() (int, error) {\n\treturn 0, nil\n}\n",
 }
 
 // applyAllFixes runs the public analyzer over source and returns the

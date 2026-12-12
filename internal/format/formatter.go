@@ -97,10 +97,24 @@ func (b base) format(file *source.File, sig *domain.Signature, packKind bool) st
 	if b.fitsOneLine(sig) {
 		return sig.OneLineText
 	}
-	if len(b.config.ParamGroups) > 0 || packKind || !paramsOnSeparateLines(file.Fset(), sig.FuncType.Params.List) {
+	if len(b.config.ParamGroups) > 0 || packKind ||
+		!paramsOnSeparateLines(file.Fset(), sig.FuncType.Params.List) ||
+		b.typeParamsUnwrapped(file.Fset(), sig) {
 		return b.packer.pack(file, sig)
 	}
 	return ""
+}
+
+// typeParamsUnwrapped reports whether the type params run past the limit
+// on the signature's first line: they overflow in the one-line form and
+// the source has them on the line of their `[`. Only wrapping them fixes
+// that, whatever the layout of the params.
+func (b base) typeParamsUnwrapped(fset *token.FileSet, sig *domain.Signature) bool {
+	if !b.packer.typeParamsOverflow(fset, sig) {
+		return false
+	}
+	tp := sig.FuncType.TypeParams
+	return fset.Position(tp.Opening).Line == fset.Position(fieldStart(tp.List[0])).Line
 }
 
 // fitsOneLine reports whether the whole line fits the limit with the

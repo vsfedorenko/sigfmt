@@ -25,16 +25,22 @@ type packer struct {
 func (p packer) pack(file *source.File, sig *domain.Signature) string {
 	fset := file.Fset()
 
-	var sb strings.Builder
-	sb.WriteString(sig.Head)
-	if sig.FuncType.TypeParams != nil {
-		sb.WriteString(p.renderer.FieldList(fset, sig.FuncType.TypeParams, "[", "]"))
-	}
-
 	baseIndent := file.Indent(sig.Start)
 	indentUnit := "\t"
 	if strings.Contains(baseIndent, " ") && !strings.Contains(baseIndent, "\t") {
 		indentUnit = "    "
+	}
+
+	var sb strings.Builder
+	sb.WriteString(sig.Head)
+	// paramsStart is where the `(` sits when the type params are wrapped:
+	// right after the `]` that closes them on the parent-indent line.
+	paramsStart := -1
+	if p.typeParamsOverflow(fset, sig) {
+		sb.WriteString(p.wrapTypeParams(fset, sig.FuncType.TypeParams, baseIndent, baseIndent+indentUnit))
+		paramsStart = p.width(baseIndent) + 1
+	} else if sig.FuncType.TypeParams != nil {
+		sb.WriteString(p.renderer.FieldList(fset, sig.FuncType.TypeParams, "[", "]"))
 	}
 
 	// Rendered once: used by the packing budgets and appended at the end.
@@ -43,13 +49,58 @@ func (p packer) pack(file *source.File, sig *domain.Signature) string {
 		results = p.renderer.Results(fset, sig.FuncType.Results)
 	}
 
-	sb.WriteString(p.params(fset, sig, baseIndent, baseIndent+indentUnit, results))
+	sb.WriteString(p.params(fset, sig, baseIndent, baseIndent+indentUnit, results, paramsStart))
 	sb.WriteString(results)
 	return sb.String()
 }
 
-// params packs the parameter list, brackets included.
-func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, indent, results string) string {
+// typeParamsOverflow reports whether the line cannot fit without wrapping
+// the type params: in the one-line form, the code before the signature, the
+// head and the type params run past the limit together with what must stay
+// on their line. That is the params' `(` — packing can break the line
+// after it — or, with no params, `()`, the results and the rest of the
+// line.
+func (p packer) typeParamsOverflow(fset *token.FileSet, sig *domain.Signature) bool {
+	ft := sig.FuncType
+	if ft.TypeParams == nil || len(ft.TypeParams.List) == 0 {
+		return false
+	}
+	rest := 1
+	if len(ft.Params.List) == 0 {
+		rest = 2 + p.width(sig.SuffixText)
+		if ft.Results != nil {
+			rest += p.width(p.renderer.Results(fset, ft.Results))
+		}
+	}
+	return p.width(sig.PrefixText)+
+		p.width(sig.Head)+
+		p.width(p.renderer.FieldList(fset, ft.TypeParams, "[", "]"))+
+		rest > p.config.MaxLineLen
+}
+
+// wrapTypeParams renders the type params in gofmt's split form: `[` ends
+// the first line, the type params are packed on indented lines, and `]`
+// sits on the parent-indent line after a trailing comma.
+//
+//	func Map[
+//		Key comparable, Value any,
+//	](m map[Key]Value) []Key
+func (p packer) wrapTypeParams(fset *token.FileSet, tp *ast.FieldList, baseIndent, indent string) string {
+	w := p.newLineWriter("[", indent, baseIndent, 0, 0, 0)
+	w.newLine(indent)
+	for _, f := range tp.List {
+		w.add(p.renderField(fset, f), false)
+	}
+	w.line.WriteString(",")
+	w.newLine(baseIndent)
+	w.line.WriteString("]")
+	w.lines = append(w.lines, w.line.String())
+	return strings.Join(w.lines, "\n")
+}
+
+// params packs the parameter list, brackets included. start is the width
+// of the line before the `(`, or -1 to take it from the one-line form.
+func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, indent, results string, start int) string {
 	fl := sig.FuncType.Params
 	if len(fl.List) == 0 {
 		return "()"
@@ -57,14 +108,17 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 
 	// The first line starts where the `(` sits in the one-line form, after
 	// whatever precedes the signature on its line.
-	startLen := p.width(sig.PrefixText) +
-		p.width(sig.OneLineText) -
-		p.width(p.renderer.FieldList(fset, fl, "(", ")")) -
-		p.width(results) +
-		1
+	startLen := start + 1
+	if start < 0 {
+		startLen = p.width(sig.PrefixText) +
+			p.width(sig.OneLineText) -
+			p.width(p.renderer.FieldList(fset, fl, "(", ")")) -
+			p.width(results) +
+			1
+	}
 
 	closeTrailerLen := p.width(sig.SuffixText) + p.width(results)
-	w := p.newLineWriter(indent, baseIndent, startLen, p.trailerLen(sig, results), closeTrailerLen)
+	w := p.newLineWriter("(", indent, baseIndent, startLen, p.trailerLen(sig, results), closeTrailerLen)
 
 	for i := 0; i < len(fl.List); {
 		n, isGroup := p.groupAt(fset, fl.List, i)
@@ -140,11 +194,14 @@ func (p packer) width(s string) int { return text.VisualLength(s, p.config.TabWi
 
 // lineWriter accumulates packed params, wrapping at the line limit.
 type lineWriter struct {
-	p       packer
-	lines   []string
-	line    strings.Builder
-	lineLen int
-	indent  string
+	p packer
+	// openBracket starts the first line: `(` for params, `[` for type
+	// params.
+	openBracket string
+	lines       []string
+	line        strings.Builder
+	lineLen     int
+	indent      string
 	// parentIndent is one level shallower than indent: where the closing
 	// bracket lands when the params must be split (`func(\n\t\tparam,\n\t)`).
 	parentIndent string
@@ -158,16 +215,17 @@ type lineWriter struct {
 	closeTrailerLen int
 }
 
-func (p packer) newLineWriter(indent, parentIndent string, startLen, trailerLen, closeTrailerLen int) *lineWriter {
+func (p packer) newLineWriter(openBracket, indent, parentIndent string, startLen, trailerLen, closeTrailerLen int) *lineWriter {
 	w := &lineWriter{
 		p:               p,
+		openBracket:     openBracket,
 		indent:          indent,
 		parentIndent:    parentIndent,
 		lineLen:         startLen,
 		trailerLen:      trailerLen,
 		closeTrailerLen: closeTrailerLen,
 	}
-	w.line.WriteString("(")
+	w.line.WriteString(openBracket)
 	return w
 }
 
@@ -177,7 +235,7 @@ func (p packer) newLineWriter(indent, parentIndent string, startLen, trailerLen,
 func (w *lineWriter) add(s string, last bool) {
 	sLen := w.p.width(s)
 	current := w.line.String()
-	needsComma := current != "(" && current != w.indent
+	needsComma := current != w.openBracket && current != w.indent
 
 	want := w.lineLen + sLen
 	if needsComma {
@@ -197,7 +255,7 @@ func (w *lineWriter) add(s string, last bool) {
 	}
 
 	if want > w.p.config.MaxLineLen && current != w.indent {
-		if current != "(" {
+		if current != w.openBracket {
 			w.line.WriteString(",")
 		}
 		w.newLine(w.indent)

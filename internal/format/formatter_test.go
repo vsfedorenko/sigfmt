@@ -154,6 +154,35 @@ func TestFormatters(t *testing.T) {
 			want: "func Map[T, U any](items []T, fn func(T) U,\n\tlimit int, offset int) []U",
 		},
 		{
+			name: "func/type params over the limit are wrapped",
+			kind: funcDecl, cfg: settings(47),
+			src:  "package p\n\nfunc Map[Key comparable, Value any, Result any](m map[Key]Value) Result {\n\tpanic(0)\n}\n",
+			want: "func Map[\n\tKey comparable, Value any, Result any,\n](m map[Key]Value) Result",
+		},
+		{
+			name: "func/wrapped type params pack several to a line",
+			kind: funcDecl, cfg: settings(30),
+			src:  "package p\n\nfunc Map[Key comparable, Value any, Result any](m map[Key]Value) Result {\n\tpanic(0)\n}\n",
+			want: "func Map[\n\tKey comparable,\n\tValue any, Result any,\n](m map[Key]Value) Result",
+		},
+		{
+			name: "func/type params with no params count () and the results",
+			kind: funcDecl, cfg: settings(40),
+			src:  "package p\n\nfunc New[Key comparable, Value any]() (Key, Value) {\n\tpanic(0)\n}\n",
+			want: "func New[\n\tKey comparable, Value any,\n]() (Key, Value)",
+		},
+		{
+			name: "func/type params are wrapped even with one param per line",
+			kind: funcDecl, cfg: settings(47),
+			src:  "package p\n\nfunc Map[Key comparable, Value any, Result any](\n\tm map[Key]Value,\n\tn int,\n) Result {\n\tpanic(0)\n}\n",
+			want: "func Map[\n\tKey comparable, Value any, Result any,\n](m map[Key]Value, n int) Result",
+		},
+		{
+			name: "func/type params already wrapped are left alone",
+			kind: funcDecl, cfg: settings(47),
+			src: "package p\n\nfunc Map[\n\tKey comparable, Value any, Result any,\n](\n\tm map[Key]Value,\n\tn int,\n) Result {\n\tpanic(0)\n}\n",
+		},
+		{
 			name: "func/literal is packed as func(",
 			kind: funcLit, cfg: settings(60),
 			src:  "package p\n\nfunc F() {\n\t_ = func(alpha int, beta string,\n\t\tgamma float64, delta []byte) error {\n\t\treturn nil\n\t}\n}\n",

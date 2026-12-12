@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are now checked the same way. A type written on one line is left alone,
   and one inside a function signature is still formatted as part of that
   signature, so two fixes never overlap.
+- **Long type parameter lists are wrapped.** When a generic function's type
+  parameters alone ran past the limit, the type parameters stayed on the
+  first line and every fix still left that line too long. They are now
+  wrapped gofmt-style (`[` ends the line, the type parameters are packed on
+  indented lines, `]` sits before the parameters). Type parameters that fit
+  stay on the first line, as before.
 
 ### Changed
 - **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
