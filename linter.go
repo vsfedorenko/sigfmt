@@ -57,7 +57,9 @@ func (p *PluginLineWrap) GetLoadMode() string {
 func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 	renderer := render.New(p.settings.TabWidth)
 	extractor := astinfo.New(renderer)
-	formatter := format.New(p.settings, renderer)
+	funcs := format.NewFunc(p.settings, renderer)
+	methods := format.NewInterfaceMethod(p.settings, renderer)
+	fields := format.NewStructField(p.settings, renderer)
 	loader := source.NewLoader(pass.Fset, pass.ReadFile)
 
 	for _, f := range pass.Files {
@@ -73,15 +75,18 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.FuncDecl:
-				if sig := extractor.FuncDecl(pass.Fset, x); sig != nil {
-					p.checkAndReport(pass, sig, formatter, loader)
-				}
+				p.checkAndReport(pass, extractor.FuncDecl(pass.Fset, x), funcs, loader)
 			case *ast.FuncLit:
-				if sig := extractor.FuncLit(pass.Fset, x); sig != nil {
-					p.checkAndReport(pass, sig, formatter, loader)
-				}
+				p.checkAndReport(pass, extractor.FuncLit(pass.Fset, x), funcs, loader)
 			case *ast.TypeSpec:
-				p.handleTypeSpec(pass, x, extractor, formatter, loader)
+				// Only named types: anonymous structs and interfaces
+				// elsewhere are not checked.
+				switch t := x.Type.(type) {
+				case *ast.InterfaceType:
+					p.handleFields(pass, t.Methods, extractor.Method, methods, loader)
+				case *ast.StructType:
+					p.handleFields(pass, t.Fields, extractor.StructField, fields, loader)
+				}
 			}
 			return true
 		})
@@ -174,16 +179,7 @@ func hostBuildTags(tag string) bool {
 	return false
 }
 
-func (p *PluginLineWrap) handleTypeSpec(pass *analysis.Pass, spec *ast.TypeSpec, extractor *astinfo.Extractor, formatter *format.Formatter, loader *source.Loader) {
-	switch t := spec.Type.(type) {
-	case *ast.InterfaceType:
-		p.handleFields(pass, t.Methods, extractor.Method, formatter, loader)
-	case *ast.StructType:
-		p.handleFields(pass, t.Fields, extractor.StructField, formatter, loader)
-	}
-}
-
-func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList, extract extractFunc, formatter *format.Formatter, loader *source.Loader) {
+func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList, extract extractFunc, formatter format.Formatter, loader *source.Loader) {
 	if fields == nil {
 		return
 	}
@@ -212,7 +208,10 @@ func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList
 // at once, which the extractor renders and rewrites together.
 type extractFunc = func(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *domain.Signature
 
-func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *domain.Signature, formatter *format.Formatter, loader *source.Loader) {
+func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *domain.Signature, formatter format.Formatter, loader *source.Loader) {
+	if sig == nil {
+		return
+	}
 	newText := formatter.Check(loader, sig)
 	if newText != "" {
 		p.report(pass, sig, newText)

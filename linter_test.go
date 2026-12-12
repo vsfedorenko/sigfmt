@@ -262,3 +262,10 @@ func TestGetLoadMode(t *testing.T) {
 	require.NoError(t, err, "New(nil) must build with defaults")
 	assert.Equal(t, "syntax", p.GetLoadMode(), "must stay syntax-only: the linter promises no type loading")
 }
+
+// A signature the extractor could not build (nil) is skipped without
+// touching the pass or the formatter.
+func TestCheckAndReport_NilSignature(t *testing.T) {
+	p := &PluginLineWrap{}
+	assert.NotPanics(t, func() { p.checkAndReport(nil, nil, nil, nil) })
+}

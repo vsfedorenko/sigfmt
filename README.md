@@ -75,7 +75,7 @@ includes the plugin, either from a released module version or from a local check
     version: v2.12.2 # any golangci-lint v2 release, see matrix below
     plugins:
       - module: 'github.com/vsfedorenko/sigfmt'
-        version: v1.5.0 # Replace with the latest released tag
+        version: v1.5.3 # Replace with the latest released tag
     ```
 
 2.  Run the command to build the custom binary:
@@ -257,7 +257,7 @@ The repo ships [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml). Add to your
 ```yaml
 repos:
   - repo: https://github.com/vsfedorenko/sigfmt
-    rev: v1.5.0  # use the latest released tag
+    rev: v1.5.3  # use the latest released tag
     hooks:
       - id: sigfmt        # check only, blocks the commit on violations
       - id: sigfmt-fix    # manual stage: pre-commit run --hook-stage manual sigfmt-fix
@@ -320,14 +320,24 @@ before every commit.
 
 ## 🧠 How It Works
 
-The linter analyzes function signatures using the Go AST (Abstract Syntax Tree) and applies a two-stage formatting strategy:
+`sigfmt` parses each file (no type information) and hands every signature to
+the formatter for its kind:
 
-#### 1. Collapse Stage
+| Formatter | Covers | When the signature doesn't fit on one line |
+|---|---|---|
+| **Functions** | declarations, methods, function literals | keeps a one-parameter-per-line layout; repacks any other layout |
+| **Interface methods** | methods of interfaces declared with `type` | packs parameters (`pack-interface-methods`, on by default) |
+| **Struct fields** | function-typed fields of structs declared with `type` | packs parameters (`pack-struct-fields`, on by default); counts the struct tag |
+
+All three share the same two steps, the same comment and no-op guards, and the
+same messages: the diagnostic is `"Signature can be formatted more compactly"`
+and the suggested fix is `"Format signature"`.
+
+#### 1. Collapse
 **Goal:** Maximize compactness for short signatures.
 
-The linter calculates the visual width of a signature if it were on a single line. If it fits within `max-line-len` (default 120), the signature **must** be collapsed.
+The linter calculates the visual width of a signature if it were on a single line. If it fits within `max-line-len` (default 120), the signature **must** be collapsed. This applies to every kind of signature.
 
-**Example:**
 ```diff
 - func Sum(
 -     a int,
@@ -336,15 +346,80 @@ The linter calculates the visual width of a signature if it were on a single lin
 + func Sum(a int, b int) int { ... }
 ```
 
-**Diagnostic Message:** `"Signature can be formatted more compactly"`
-**Suggested Fix Message:** `"Format signature"`
+#### 2. Pack
+**Goal:** Use vertical space well for signatures that don't fit.
 
-This applies to:
-- Function declarations
-- Type methods (with receivers)
-- Anonymous functions / closures
-- Interface methods
-- Struct fields with function types
+Packing puts as many parameters on each line as `max-line-len` allows. The
+first parameters stay on the line with the opening `(`, wrapped lines are
+indented one level, and the results stay on the last line. Whether a long
+signature is packed depends on its kind.
+
+##### A. Functions (respect a vertical layout)
+When every parameter already sits on its own line, `sigfmt` leaves the
+signature as written: that layout is a deliberate choice. Any other multi-line
+layout is repacked:
+
+```diff
+- func ProcessData(ctx context.Context, sourcePath string, destinationPath string,
+-     overwriteExisting bool,
+-     retryAttempts int, timeoutSeconds int) error {
++ func ProcessData(ctx context.Context, sourcePath string, destinationPath string, overwriteExisting bool,
++     retryAttempts int, timeoutSeconds int) error {
+      // ...
+  }
+```
+
+When `param-groups` is configured, long functions are always packed, so the
+groups take effect.
+
+##### B. Interface Methods & Struct Fields (pack by default)
+Interfaces and structs often hold many similar signatures, so packing them
+keeps type definitions short:
+
+```diff
+  type Storage interface {
+-     CopyObject(
+-         ctx context.Context,
+-         sourceBucket string,
+-         sourceKey string,
+-         destinationBucket string,
+-         destinationKey string,
+-     ) error
++     CopyObject(ctx context.Context, sourceBucket string, sourceKey string, destinationBucket string,
++         destinationKey string) error
+  }
+```
+
+With `pack-interface-methods: false` (or `pack-struct-fields: false`) these
+signatures are handled like functions: they still collapse when they fit, and
+a one-parameter-per-line layout is kept.
+
+##### C. Parameter Groups (Advanced)
+When configured with `param-groups`, the linter keeps semantically related
+parameters together. Groups are matched in order against consecutive
+parameter types; after a group, the rest of the parameters move to the next
+line unless they all fit on the current one.
+
+```yaml
+param-groups:
+  - ["context.Context", "*sql.Tx"]  # Always group ctx and tx
+  - ["context.Context"]              # If no tx, keep ctx on its own line
+```
+
+```diff
+- func QueryWithRetries(
+-     ctx context.Context,
+-     tx *sql.Tx,
+-     query string,
+-     maxRetries int,
+-     backoffMillis int,
+-     args ...interface{},
+- ) error {
++ func QueryWithRetries(ctx context.Context, tx *sql.Tx,
++     query string, maxRetries int, backoffMillis int, args ...interface{}) error {
+      // ...
+  }
+```
 
 #### Comment Preservation
 
@@ -357,73 +432,8 @@ formatted normally. This invariant is enforced by a black-box test
 unusual positions: applying all suggested fixes must lose zero comments and
 keep the file parseable.
 
-#### 2. Reformat / Packing Stage
-**Goal:** Optimize vertical space for long signatures.
-
-If a signature **doesn't** fit on one line, the linter applies context-aware packing strategies.
-The diagnostic message for this stage is the same as for the collapse stage: `"Signature can be formatted more compactly"`, with the fix message `"Format signature"`.
-
-##### A. Regular Functions (Conservative)
-Preserves logical parameter grouping. Uses minimal reformatting to respect developer intent.
-
-```diff
-  func ProcessData(
--     param1 string,
--     param2 string,
--     param3 int,
--     param4 bool,
-  ) error {
-+ func ProcessData(
-+     param1 string, param2 string,
-+     param3 int, param4 bool,
-+ ) error {
-      // ...
-  }
-```
-
-##### B. Interfaces & Structs (Aggressive)
-Packs multiple parameters per line to minimize vertical space bloat. Interface definitions often have many similar methods, so aggressive packing significantly improves readability.
-
-```diff
-  type Logger interface {
--     Log(
--         level Level,
--         msg string,
--         args ...interface{},
--     )
-+     Log(level Level, msg string, args ...interface{})
-
--     Error(
--         msg string,
--         err error,
--     )
-+     Error(msg string, err error)
-  }
-```
-
-##### C. Parameter Groups (Advanced)
-When configured with `param-groups`, the linter keeps semantically related parameters together on the same line:
-
-```yaml
-param-groups:
-  - ["context.Context", "*sql.Tx"]  # Always group ctx and tx
-  - ["context.Context"]              # If no tx, keep ctx on its own line
-```
-
-```diff
-- func Query(
--     ctx context.Context,
--     tx *sql.Tx,
--     sql string,
--     args ...interface{},
-- ) error {
-+ func Query(
-+     ctx context.Context, tx *sql.Tx,
-+     sql string, args ...interface{},
-+ ) error {
-      // ...
-  }
-```
+A signature whose formatted text equals what is already there (ignoring the
+indentation of its first line) gets no diagnostic.
 
 #### Width Calculation
 The linter calculates visual width considering:
@@ -431,6 +441,7 @@ The linter calculates visual width considering:
 - Receiver length (for methods)
 - Type parameter length (for generics)
 - Return type length
+- Struct tags on function-typed fields
 - Comment preservation: signatures with internal comments are skipped entirely (see Comment Preservation above)
 
 **Example:**
@@ -561,8 +572,8 @@ func Map[T any, R any](items []T, fn func(T) R) []R  // 54 chars (fits in 120)
 -         parameterThree string,
 -         parameterFour string,
 -     ) error
-+     ProcessWithVeryLongNameAndManyParameters(parameterOne string, parameterTwo string,
-+         parameterThree string, parameterFour string) error
++     ProcessWithVeryLongNameAndManyParameters(parameterOne string, parameterTwo string, parameterThree string,
++         parameterFour string) error
 
 -     ProcessManyParams(
 -         parameterOne string,
@@ -574,9 +585,8 @@ func Map[T any, R any](items []T, fn func(T) R) []R  // 54 chars (fits in 120)
 -         parameterSeven string,
 -         parameterEight string,
 -     ) error
-+     ProcessManyParams(parameterOne string, parameterTwo string, parameterThree string,
-+         parameterFour string, parameterFive string, parameterSix string,
-+         parameterSeven string, parameterEight string) error
++     ProcessManyParams(parameterOne string, parameterTwo string, parameterThree string, parameterFour string,
++         parameterFive string, parameterSix string, parameterSeven string, parameterEight string) error
   }
 ```
 
@@ -659,8 +669,8 @@ func Map[T any, R any](items []T, fn func(T) R) []R  // 54 chars (fits in 120)
 -         parameterThree string,
 -         parameterFour string,
 -     ) error
-+     OnProcessWithVeryLongNameAndManyParameters func(parameterOne string,
-+         parameterTwo string, parameterThree string, parameterFour string) error
++     OnProcessWithVeryLongNameAndManyParameters func(parameterOne string, parameterTwo string, parameterThree string,
++         parameterFour string) error
 
 -     GetData func(
 -         key string,
@@ -827,38 +837,33 @@ gofmt's tag alignment.
 
 **Complex Order Processing:**
 ```diff
-- func ProcessOrder(
--     ctx context.Context,
--     orderID string,
--     items []Item,
--     shippingAddress *Address,
--     paymentMethod PaymentMethod,
--     options ...Option,
-- ) (
--     *Order,
--     error,
-- ) {
-+ func ProcessOrder(ctx context.Context, orderID string, items []Item, shippingAddress *Address, paymentMethod PaymentMethod, options ...Option) (*Order, error) {
+- func ProcessOrder(ctx context.Context, orderID string, items []Item, shippingAddress *Address, paymentMethod PaymentMethod, options ...Option) (*Order, error) {
++ func ProcessOrder(ctx context.Context, orderID string, items []Item, shippingAddress *Address,
++     paymentMethod PaymentMethod, options ...Option) (*Order, error) {
       // ...
   }
 ```
 
 ### 7. Parameter Grouping (Advanced Feature)
 
-When using `param-groups` configuration, related parameters are kept together for better semantic organization:
+When using `param-groups` configuration, related parameters are kept together for better semantic organization. The examples in this section use this configuration:
+
+```yaml
+max-line-len: 80
+param-groups:
+  - ["context.Context", "*sql.Tx"]
+  - ["context.Context"]
+```
 
 **Database Operations (context.Context + *sql.Tx grouping):**
 ```diff
-  // Configuration: param-groups: [["context.Context", "*sql.Tx"]]
-
 - func LongQueryFunctionWithManyArguments(
 -     ctx context.Context,
 -     tx *sql.Tx,
 -     query string,
 -     args ...interface{},
 - ) error {
-+ func LongQueryFunctionWithManyArguments(
-+     ctx context.Context, tx *sql.Tx,
++ func LongQueryFunctionWithManyArguments(ctx context.Context, tx *sql.Tx,
 +     query string, args ...interface{}) error {
       return nil
   }
@@ -870,11 +875,12 @@ When using `param-groups` configuration, related parameters are kept together fo
 -     Create(
 -         ctx context.Context,
 -         tx *sql.Tx,
--         id int,
--         name string,
+-         userID int,
+-         displayName string,
+-         emailAddress string,
 -     ) error
 +     Create(ctx context.Context, tx *sql.Tx,
-+         id int, name string) error
++         userID int, displayName string, emailAddress string) error
 
 -     Update(
 -         ctx context.Context,
@@ -890,10 +896,11 @@ When using `param-groups` configuration, related parameters are kept together fo
 -     OnCreate func(
 -         ctx context.Context,
 -         tx *sql.Tx,
--         data string,
+-         payload []byte,
+-         metadata map[string]string,
 -     ) error
-+     OnCreate func(ctx context.Context,
-+         tx *sql.Tx, data string) error
++     OnCreate func(ctx context.Context, tx *sql.Tx,
++         payload []byte, metadata map[string]string) error
 
 -     OnUpdate func(
 -         ctx context.Context,
@@ -903,28 +910,26 @@ When using `param-groups` configuration, related parameters are kept together fo
   }
 ```
 
+A group stays together as long as it fits on its line. When even the first
+line is too short for it (a very long function name with a small
+`max-line-len`), the group is wrapped like any other parameters.
+
 ### 8. Long Signatures (Reformatting Strategy)
 
-When signatures don't fit on one line, `sigfmt` applies intelligent packing to maximize readability while minimizing vertical space:
+When a function doesn't fit on one line and isn't laid out one parameter per
+line, `sigfmt` packs it: as many parameters per line as fit, with the results
+on the last line:
 
 ```diff
-  func ComplexCalculation(
--     inputMatrix [][]float64,
--     weights []float64,
--     bias float64,
--     activationFunc func(float64) float64,
--     learningRate float64,
--     epochs int,
--     dropoutRate float64,
-  ) error {
-+ func ComplexCalculation(
-+     inputMatrix [][]float64, weights []float64, bias float64,
-+     activationFunc func(float64) float64, learningRate float64,
-+     epochs int, dropoutRate float64,
-+ ) error {
+- func ComplexCalculation(inputMatrix [][]float64, weights []float64, bias float64, activationFunc func(float64) float64, learningRate float64, epochs int, dropoutRate float64) error {
++ func ComplexCalculation(inputMatrix [][]float64, weights []float64, bias float64, activationFunc func(float64) float64,
++     learningRate float64, epochs int, dropoutRate float64) error {
       // ...
   }
 ```
+
+The same function written one parameter per line is left as it is (see
+[How It Works](#-how-it-works)).
 
 ### 9. Local Structs in Functions
 
@@ -944,8 +949,7 @@ When signatures don't fit on one line, `sigfmt` applies intelligent packing to m
 -             anotherParameterWithVeryLongName string,
 -             yetAnotherParameterWithVeryLongName string,
 -         ) error
-+         VeryLongHandler func(parameterWithVeryLongName string,
-+             anotherParameterWithVeryLongName string,
++         VeryLongHandler func(parameterWithVeryLongName string, anotherParameterWithVeryLongName string,
 +             yetAnotherParameterWithVeryLongName string) error
       }
       _ = LocalStruct{}
@@ -1007,25 +1011,22 @@ public API on a deterministic generated corpus — 12 files × 40 signatures,
 cycling collapsible / packable / interface / struct-field shapes. Every corpus
 file is guarded to be a `gofmt` fixed point, so runs are comparable.
 
-Measured numbers, Go 1.25 / linux-arm64, medians of 3 × 5s runs:
+Measured numbers, Go 1.27 / linux-amd64 (4 vCPU), medians of 3 × 5s runs:
 
 | Benchmark                        | Profile      | Time/op   | Allocs/op |
 |----------------------------------|--------------|-----------|-----------|
-| `BenchmarkAnalyzer`              | violations   | ~7.2 ms   | ~53.8 k   |
-| `BenchmarkAnalyzer`              | clean        | ~3.6 ms   | ~25.5 k   |
-| `BenchmarkSigfmtWithParse`       | violations   | ~10.2 ms  | ~84 k     |
-| `BenchmarkSigfmtWithParse`       | clean        | ~5.6 ms   | ~48.6 k   |
-| `BenchmarkGofmtBaseline` (gofmt) | violations   | ~3.4 ms   | ~29.8 k   |
-| `BenchmarkGofmtBaseline` (gofmt) | clean        | ~2.5 ms   | ~24.3 k   |
+| `BenchmarkAnalyzer`              | violations   | ~1.9 ms   | ~16.0 k   |
+| `BenchmarkAnalyzer`              | clean        | ~0.66 ms  | ~5.3 k    |
+| `BenchmarkSigfmtWithParse`       | violations   | ~5.6 ms   | ~46.2 k   |
+| `BenchmarkSigfmtWithParse`       | clean        | ~2.9 ms   | ~28.4 k   |
+| `BenchmarkGofmtBaseline` (gofmt) | violations   | ~6.7 ms   | ~29.8 k   |
+| `BenchmarkGofmtBaseline` (gofmt) | clean        | ~5.0 ms   | ~24.3 k   |
 
-Reading the numbers honestly: including parsing, sigfmt is currently **~3.0×
-gofmt on unformatted code** and **~2.2× on already-clean code** — above the
-original <2× aspiration. In absolute terms the analyzer costs ~15µs per
-signature (7.2 ms for 480 signatures), which is negligible next to package
-loading in a real golangci-lint run. CPU profiles attribute the cost to
-allocation pressure (53.8 k allocs/op in the analysis loop), so the path to
-the <2× target is allocation reduction in extraction/rendering — tracked as
-follow-up optimization work, not hidden from the numbers.
+Including parsing, sigfmt now runs at **~0.85× gofmt on unformatted code** and
+**~0.6× on already-clean code**, inside the original <2× target. The analysis
+itself costs ~4µs per signature (1.9 ms for 480 signatures), which is
+negligible next to package loading in a real golangci-lint run. Numbers depend
+on the machine, so compare runs on the same host.
 
 ## 🤔 FAQ
 
@@ -1034,6 +1035,11 @@ They provide basic formatting but lack strict rules for line length and paramete
 
 **Can parameter packing be disabled?**
 Yes, use `pack-struct-fields: false` and `pack-interface-methods: false`.
+
+**Why is my long function with one parameter per line left alone?**
+That layout is a deliberate, readable choice, so `sigfmt` keeps it for
+functions. It still collapses the function when it fits on one line. Interface
+methods and struct fields are packed instead, unless you turn packing off.
 
 **How to handle special cases?**
 Use `//nolint:sigfmt` to ignore specific functions.
@@ -1046,13 +1052,27 @@ The project uses `Makefile` for common development tasks:
 *   `make test-race`: Run tests with the race detector.
 *   `make test-coverage`: Generate a test coverage report.
 *   `make test-update-golden`: Update golden files (use when diagnostic messages or expected fixes change).
+*   `make bench`: Run the benchmark suite (see [Performance](#-performance)).
 *   `make fuzz`: Fuzz the analyzer for 60s over hostile signatures (see below).
 *   `make fmt`: Format Go code.
+*   `make vet`: Run `go vet`.
 *   `make lint`: Run linters.
-*   `make check`: Run all checks (test, fmt, lint).
+*   `make check`: Run all checks (fmt, vet, lint, test).
 *   `make build-example`: Build the example custom `golangci-lint` binary.
 *   `make run-example`: Run the linter on the example project.
 *   `make clean`: Clean up build artifacts.
+
+### Code Layout
+
+*   `linter.go`: the analyzer. It walks the syntax tree and sends each
+    signature to the formatter for its kind.
+*   `internal/astinfo`: turns AST nodes into signatures (head, one-line text,
+    positions).
+*   `internal/format`: one formatter per kind of signature (`Func`,
+    `InterfaceMethod`, `StructField`). They share the collapse and pack steps
+    (`formatter.go`, `pack.go`) and the comment and no-op guards.
+*   `internal/render`: renders AST nodes to text without `go/printer`.
+*   `cmd/sigfmt`: the standalone CLI.
 
 ### Fuzzing
 
@@ -1080,7 +1100,7 @@ pointer-of-pointer types, variadic func chains).
 ### Updating Diagnostic Messages
 
 When updating diagnostic messages or changing the expected output of the linter, follow these steps:
-1.  Update constants in `linter.go` (or `internal/format/formatter.go` for messages).
+1.  Update the message constants in `internal/format/formatter.go` (`DiagnosticMessage`, `FixMessage`); the analyzer description is in `linter.go`.
 2.  Run tests (`make test`). They will likely fail, indicating where the messages need to be updated.
 3.  Update diagnostic messages in test files: `find testdata/src -name "*.go" -exec sed -i '' 's/OLD_MESSAGE/NEW_MESSAGE/g' {} \;` (replace `OLD_MESSAGE` and `NEW_MESSAGE` accordingly).
 4.  Update golden files: `make test-update-golden`
