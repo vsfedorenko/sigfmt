@@ -7,15 +7,18 @@ import (
 
 // Signature contains metadata about a function signature being analyzed.
 type Signature struct {
-	Start             token.Pos
-	End               token.Pos
-	DiagPos           token.Pos
-	OneLineText       string
-	FuncType          *ast.FuncType
-	Receiver          *ast.FieldList
-	Name              string
-	IsStructField     bool
-	IsInterfaceMethod bool
+	Start   token.Pos
+	End     token.Pos
+	DiagPos token.Pos
+
+	// Head is everything before the type params and params:
+	// `func (r *T) Name`, `func` (literal), `Method` (interface method)
+	// or `A, B func` (struct field).
+	Head string
+
+	// OneLineText is the whole signature rendered on one line.
+	OneLineText string
+	FuncType    *ast.FuncType
 
 	// SuffixText is the source text that follows End on the signature's last
 	// line but is NOT part of the rewritten range — today, a struct tag

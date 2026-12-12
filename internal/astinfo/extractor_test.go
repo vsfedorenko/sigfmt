@@ -38,19 +38,15 @@ func (r *Receiver) Method(x int) {
 	sig := e.FuncDecl(fset, funcDecl)
 
 	assert.NotNil(t, sig)
-	assert.Equal(t, "Foo", sig.Name)
+	assert.Equal(t, "func Foo", sig.Head)
 	assert.Equal(t, "func Foo(a int, b string) error", sig.OneLineText)
-	assert.False(t, sig.IsStructField)
-	assert.False(t, sig.IsInterfaceMethod)
-	assert.Nil(t, sig.Receiver)
 
 	methodDecl := file.Decls[1].(*ast.FuncDecl)
 	sig = e.FuncDecl(fset, methodDecl)
 
 	assert.NotNil(t, sig)
-	assert.Equal(t, "Method", sig.Name)
+	assert.Equal(t, "func (r *Receiver) Method", sig.Head)
 	assert.Equal(t, "func (r *Receiver) Method(x int)", sig.OneLineText)
-	assert.NotNil(t, sig.Receiver)
 }
 
 func TestFuncLit(t *testing.T) {
@@ -71,10 +67,8 @@ var f = func(a int) string {
 	sig := e.FuncLit(fset, funcLit)
 
 	assert.NotNil(t, sig)
-	assert.Equal(t, "", sig.Name)
+	assert.Equal(t, "func", sig.Head)
 	assert.Equal(t, "func(a int) string", sig.OneLineText)
-	assert.False(t, sig.IsStructField)
-	assert.False(t, sig.IsInterfaceMethod)
 }
 
 func TestMethod(t *testing.T) {
@@ -96,9 +90,8 @@ type MyInterface interface {
 	sig := e.Method(fset, method.Names, method.Type.(*ast.FuncType))
 
 	assert.NotNil(t, sig)
-	assert.Equal(t, "DoSomething", sig.Name)
-	assert.True(t, sig.IsInterfaceMethod)
-	assert.False(t, sig.IsStructField)
+	assert.Equal(t, "DoSomething", sig.Head)
+	assert.Equal(t, "DoSomething(ctx context.Context, id int) error", sig.OneLineText)
 }
 
 func TestStructField(t *testing.T) {
@@ -120,9 +113,7 @@ type MyStruct struct {
 	sig := e.StructField(fset, field.Names, field.Type.(*ast.FuncType))
 
 	assert.NotNil(t, sig)
-	assert.Equal(t, "Handler", sig.Name)
-	assert.True(t, sig.IsStructField)
-	assert.False(t, sig.IsInterfaceMethod)
+	assert.Equal(t, "Handler func", sig.Head)
 	assert.Equal(t, "Handler func(req Request) Response", sig.OneLineText)
 }
 
@@ -147,9 +138,8 @@ type MyStruct struct {
 	assert.NotNil(t, sig)
 	// Every declared name must be rendered — a fix that drops any of them
 	// silently deletes a struct field.
-	assert.Equal(t, "Handler, Fallback", sig.Name)
+	assert.Equal(t, "Handler, Fallback func", sig.Head)
 	assert.Equal(t, "Handler, Fallback func(req Request) Response", sig.OneLineText)
-	assert.True(t, sig.IsStructField)
 }
 
 // Edge inputs: no names, invalid positions — the extractors must return nil
@@ -171,6 +161,17 @@ func TestMethodAndStructFieldEdgeInputs(t *testing.T) {
 	t.Run("method with invalid start", func(t *testing.T) {
 		names := []*ast.Ident{{Name: "M", NamePos: token.NoPos}}
 		assert.Nil(t, e.Method(fset, names, ft), "invalid pos -> nil")
+	})
+
+	t.Run("parenthesized results set diagPos", func(t *testing.T) {
+		ftRes := &ast.FuncType{
+			Params:  &ast.FieldList{Opening: token.Pos(5), Closing: token.Pos(7)},
+			Results: &ast.FieldList{Opening: token.Pos(9), Closing: token.Pos(20)},
+		}
+		names := []*ast.Ident{{Name: "M", NamePos: token.Pos(1)}}
+		sig := e.Method(fset, names, ftRes)
+		require.NotNil(t, sig)
+		assert.Equal(t, token.Pos(20), sig.DiagPos, "diagPos is the results closing paren")
 	})
 
 	t.Run("func type without results closing", func(t *testing.T) {

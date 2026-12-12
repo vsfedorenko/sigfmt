@@ -20,9 +20,10 @@ on when to reach for it.
 
 ## 1. Quick Start — Sensible Defaults
 
-The defaults are tuned for the most common case: a 120-character limit with
-aggressive packing for interfaces and structs, and conservative packing for
-regular functions.
+The defaults are tuned for the most common case: a 120-character limit,
+packing for interface methods and struct fields, and a gentler rule for
+regular functions (a one-parameter-per-line layout is kept; other long
+layouts are packed).
 
 ```yaml
 # .golangci.yml (golangci-lint v2 format)
@@ -81,23 +82,23 @@ linters:
 func CreateOrder(
     ctx context.Context,
     tx *sql.Tx,
-    orderID string,
+    customerID string,
     items []Item,
     shippingAddress *Address,
     paymentMethod PaymentMethod,
-    options ...Option,
 ) (*Order, error) {
 ```
 
 **After** (sigfmt with `param-groups`):
 
 ```go
-func CreateOrder(
-    ctx context.Context, tx *sql.Tx,
-    orderID string, items []Item, shippingAddress *Address,
-    paymentMethod PaymentMethod, options ...Option,
-) (*Order, error) {
+func CreateOrder(ctx context.Context, tx *sql.Tx,
+    customerID string, items []Item, shippingAddress *Address, paymentMethod PaymentMethod) (*Order, error) {
 ```
+
+Without `param-groups`, sigfmt would leave this function alone: it keeps a
+function written one parameter per line. With groups configured, long
+functions are always packed so the groups apply.
 
 > **Tip:** `param-groups` matches on the rendered type string, so
 > `"context.Context"` matches the imported type. For package-qualified types
@@ -156,7 +157,7 @@ type UserRepository interface {
 }
 ```
 
-A 24-line interface becomes 4 lines. If you prefer one parameter per line
+A 14-line interface becomes 4 lines. If you prefer one parameter per line
 (traditional Go style), set `pack-interface-methods: false` and sigfmt will only
 collapse signatures that fit on a single line.
 
@@ -215,8 +216,8 @@ type Handler struct {
 
     OnProcess func(ctx context.Context, data []byte, meta map[string]string) error
 
-    OnProcessWithVeryLongNameAndManyParameters func(parameterOne string,
-        parameterTwo string, parameterThree string, parameterFour string) error
+    OnProcessWithVeryLongNameAndManyParameters func(parameterOne string, parameterTwo string, parameterThree string,
+        parameterFour string) error
 }
 ```
 
@@ -239,8 +240,9 @@ signature wherever it hits the limit, which can split a logical parameter group.
 `sigfmt` understands Go signatures and applies two strategies:
 
 1.  **Collapse** — if the whole signature fits, put it on one line.
-2.  **Pack** — if it does not fit, pack parameters semantically, respecting
-    `param-groups`.
+2.  **Pack** — if it does not fit, put as many parameters per line as fit,
+    respecting `param-groups`. A function written one parameter per line is
+    kept as it is.
 
 ### Side-by-side comparison
 
@@ -258,16 +260,16 @@ func ProcessOrder(ctx context.Context, orderID string, items []Item,
     options ...Option) (*Order, error) {
 ```
 
-**`sigfmt` output** (with `param-groups: [["context.Context", "*sql.Tx"]]` —
-
-  not active here, but demonstrating semantic grouping logic):
+**`sigfmt` output** (default settings):
 
 ```go
-func ProcessOrder(
-    ctx context.Context, orderID string, items []Item,
-    shippingAddress *Address, paymentMethod PaymentMethod, options ...Option,
-) (*Order, error) {
+func ProcessOrder(ctx context.Context, orderID string, items []Item, shippingAddress *Address,
+    paymentMethod PaymentMethod, options ...Option) (*Order, error) {
 ```
+
+The difference from `golines` shows up with `param-groups`: the grouped types
+stay together on one line instead of being split wherever the column limit
+falls.
 
 ### Feature comparison
 
@@ -342,6 +344,7 @@ It does **not** pack parameters within a multi-line signature.
 | `pack-struct-fields` | bool | `true` | Aggressively pack function-type fields in structs (multiple params per line). |
 | `pack-interface-methods` | bool | `true` | Aggressively pack method signatures in interfaces. |
 | `param-groups` | list of lists | `[]` | Type-name groups kept together on the same line. Each group is a list of rendered type strings (e.g. `["context.Context", "*sql.Tx"]`). |
+| `ignore-tests` | bool | `false` | Skip `_test.go` files entirely. |
 
 ### Standalone CLI flags
 
@@ -359,6 +362,10 @@ sigfmt -fix ./...
 | `-tab-width <n>` | `tab-width` |
 | `-pack-struct-fields` | `pack-struct-fields` |
 | `-pack-interface-methods` | `pack-interface-methods` |
+| `-param-groups <groups>` | `param-groups` |
+| `-ignore-tests` | `ignore-tests` |
 
-> **Note:** `param-groups` is only available via the `golangci-lint` plugin
-> configuration; the standalone CLI does not currently expose it.
+`-param-groups` takes the groups as one string: groups are separated by `;`
+and the types inside a group by `,`. For example,
+`-param-groups 'context.Context,*sql.Tx;context.Context'` matches the
+`param-groups` setting in [recipe 2](#2-service-layer-with-many-parameters).

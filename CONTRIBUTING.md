@@ -27,6 +27,8 @@ Common tasks are provided via the `Makefile`:
 | `make test-coverage`        | Generate an HTML coverage report         |
 | `make test-update-golden`   | Regenerate `.golden` expected files      |
 | `make test-clean`           | Run tests without cache                  |
+| `make bench`                | Run the benchmark suite                  |
+| `make fuzz`                 | Fuzz the analyzer for 60s                |
 | `make fmt`                  | Format code (`gofmt -s`)                 |
 | `make lint`                 | Run `golangci-lint`                      |
 | `make vet`                  | Run `go vet`                             |
@@ -60,7 +62,7 @@ When you change linter behavior:
 
 - Run `gofmt -s -w .` (or `make fmt`) before committing.
 - Keep comments in English.
-- Use constants for user-facing strings (see `linter.go`).
+- Use constants for user-facing strings (see `internal/format/formatter.go`).
 - Minimize allocations; the linter should stay fast.
 
 ## Pull Requests

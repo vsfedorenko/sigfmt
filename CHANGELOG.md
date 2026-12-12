@@ -14,10 +14,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bumped `golang.org/x/tools` v0.49.0 → v0.54.0 (with `x/mod` v0.44.0,
   `x/sync` v0.25.0).
 - CI tests on Go 1.26.x and 1.27.x; lint, example build and release use 1.27.x.
+- **One formatter per kind of signature.** The single formatter with a
+  chain of four strategies and a shared builder is split into `Func`,
+  `InterfaceMethod` and `StructField` formatters. Each states its own
+  rules (packing switch, struct-tag guard); the head of the signature
+  (`func (r T) Name`, `Method`, `A, B func`) is computed once by the
+  extractor. Output is unchanged: the golden suites pass as before and
+  `sigfmt -diff` gives byte-identical results on the Go standard library
+  across several settings profiles. The mockery setup is removed since
+  no interface needs a mock anymore. Allocations drop about 8% per
+  analyzer pass (clean and violations benchmark profiles); time is
+  unchanged within noise.
+
+### Documentation
+- README "How It Works" now describes the three formatters and the real
+  packing rules: a function written one parameter per line is kept, other
+  long layouts are packed, and `param-groups` always packs. Every README
+  example was checked against the tool; the ones that showed output sigfmt
+  does not produce (grouping, long signatures, packed interfaces and
+  struct fields) were regenerated.
+- Benchmark numbers refreshed (Go 1.27, linux-amd64); including parsing,
+  sigfmt is now faster than gofmt on the benchmark corpus.
+- Cookbook: the standalone CLI does support `-param-groups` and
+  `-ignore-tests`; examples regenerated from real output.
+- `CLAUDE.md`, `GEMINI.md` and `CONTRIBUTING.md` point to the current
+  message constants, describe the formatter split, and say Go 1.26+.
+- Package docs (`doc.go`) show the golangci-lint v2 configuration shape
+  and the real packing rules.
 
 ### Fixed
 - CI coverage upload never ran: its condition compared the matrix value
   `1.25.13` against `1.25`.
+- A packed function literal is emitted as `func(` instead of `func (`, so
+  `--fix` output no longer needs a gofmt pass for literals.
 
 ## [1.5.3] — 2026-08-25
 

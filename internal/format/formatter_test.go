@@ -1,0 +1,289 @@
+package format
+
+import (
+	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/vsfedorenko/sigfmt/internal/astinfo"
+	"github.com/vsfedorenko/sigfmt/internal/config"
+	"github.com/vsfedorenko/sigfmt/internal/domain"
+	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
+	"github.com/vsfedorenko/sigfmt/internal/render"
+)
+
+// kind picks which signature in the fixture to check, and with which
+// formatter — mirroring the linter's dispatch.
+type kind int
+
+const (
+	funcDecl kind = iota
+	funcLit
+	interfaceMethod
+	structField
+)
+
+// firstSig parses src and extracts the first signature of the given kind,
+// the way the linter does (struct tags become SuffixText).
+func firstSig(t *testing.T, fset *token.FileSet, src string, k kind) *domain.Signature {
+	t.Helper()
+	f, err := parser.ParseFile(fset, "src.go", src, 0)
+	require.NoError(t, err)
+	ex := astinfo.New(render.New(config.New(nil).TabWidth))
+
+	var sig *domain.Signature
+	ast.Inspect(f, func(n ast.Node) bool {
+		if sig != nil {
+			return false
+		}
+		switch x := n.(type) {
+		case *ast.FuncDecl:
+			if k == funcDecl {
+				sig = ex.FuncDecl(fset, x)
+			}
+		case *ast.FuncLit:
+			if k == funcLit {
+				sig = ex.FuncLit(fset, x)
+			}
+		case *ast.InterfaceType:
+			if k == interfaceMethod {
+				m := x.Methods.List[0]
+				sig = ex.Method(fset, m.Names, m.Type.(*ast.FuncType))
+			}
+		case *ast.StructType:
+			if k == structField {
+				fl := x.Fields.List[0]
+				sig = ex.StructField(fset, fl.Names, fl.Type.(*ast.FuncType))
+				if fl.Tag != nil {
+					sig.SuffixText = " " + fl.Tag.Value
+				}
+			}
+		}
+		return true
+	})
+	require.NotNil(t, sig, "fixture has no signature of kind %d", k)
+	return sig
+}
+
+func formatterFor(k kind, cfg config.Settings) Formatter {
+	r := render.New(cfg.TabWidth)
+	switch k {
+	case interfaceMethod:
+		return NewInterfaceMethod(cfg, r)
+	case structField:
+		return NewStructField(cfg, r)
+	default:
+		return NewFunc(cfg, r)
+	}
+}
+
+// check runs the formatter for kind k over src and returns the fix text.
+func check(t *testing.T, k kind, cfg config.Settings, src string) string {
+	t.Helper()
+	fset := token.NewFileSet()
+	sig := firstSig(t, fset, src, k)
+	loader := source.NewLoader(fset, func(string) ([]byte, error) { return []byte(src), nil })
+	return formatterFor(k, cfg).Check(loader, sig)
+}
+
+func settings(maxLen int, mutate ...func(*config.Settings)) config.Settings {
+	cfg := config.New(nil)
+	cfg.MaxLineLen = maxLen
+	for _, m := range mutate {
+		m(&cfg)
+	}
+	return cfg
+}
+
+func noPacking(c *config.Settings) {
+	c.PackInterfaceMethods = false
+	c.PackStructFields = false
+}
+
+func TestFormatters(t *testing.T) {
+	groups := func(g ...[]string) func(*config.Settings) {
+		return func(c *config.Settings) { c.ParamGroups = g }
+	}
+
+	tests := []struct {
+		name string
+		kind kind
+		cfg  config.Settings
+		src  string
+		want string // "" means no diagnostic
+	}{
+		// Functions: collapse, or repack only a mixed layout.
+		{
+			name: "func/collapses when it fits",
+			kind: funcDecl, cfg: settings(120),
+			src:  "package p\n\nfunc F(\n\ta int,\n\tb string,\n) error {\n\treturn nil\n}\n",
+			want: "func F(a int, b string) error",
+		},
+		{
+			name: "func/one-liner that fits is left alone",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc F(a int, b string) error { return nil }\n",
+		},
+		{
+			name: "func/mixed layout is repacked",
+			kind: funcDecl, cfg: settings(60),
+			src:  "package p\n\nfunc F(alpha int, beta string,\n\tgamma float64, delta []byte, epsilon map[string]int) error {\n\treturn nil\n}\n",
+			want: "func F(alpha int, beta string, gamma float64, delta []byte,\n\tepsilon map[string]int) error",
+		},
+		{
+			name: "func/one param per line is left alone",
+			kind: funcDecl, cfg: settings(60),
+			src: "package p\n\nfunc F(\n\talpha int,\n\tbeta string,\n\tgamma float64,\n\tdelta []byte,\n\tepsilon map[string]int,\n) error {\n\treturn nil\n}\n",
+		},
+		{
+			name: "func/method keeps its receiver",
+			kind: funcDecl, cfg: settings(50),
+			src:  "package p\n\nfunc (s *Server) Handle(alpha int, beta string, gamma float64,\n\tdelta []byte) (int, error) {\n\treturn 0, nil\n}\n",
+			want: "func (s *Server) Handle(alpha int, beta string,\n\tgamma float64, delta []byte) (int, error)",
+		},
+		{
+			name: "func/keeps type params",
+			kind: funcDecl, cfg: settings(50),
+			src:  "package p\n\nfunc Map[T, U any](items []T, fn func(T) U, limit int,\n\toffset int) []U {\n\treturn nil\n}\n",
+			want: "func Map[T, U any](items []T, fn func(T) U,\n\tlimit int, offset int) []U",
+		},
+		{
+			name: "func/literal is packed as func(",
+			kind: funcLit, cfg: settings(60),
+			src:  "package p\n\nfunc F() {\n\t_ = func(alpha int, beta string,\n\t\tgamma float64, delta []byte) error {\n\t\treturn nil\n\t}\n}\n",
+			want: "func(alpha int, beta string, gamma float64,\n\t\tdelta []byte) error",
+		},
+		{
+			name: "func/param groups stay together",
+			kind: funcDecl, cfg: settings(60, groups([]string{"context.Context", "*sql.Tx"})),
+			src:  "package p\n\nfunc F(\n\tctx context.Context,\n\ttx *sql.Tx,\n\tquery string,\n\targs []any,\n\tverbose bool,\n) error {\n\treturn nil\n}\n",
+			want: "func F(ctx context.Context, tx *sql.Tx,\n\tquery string, args []any, verbose bool) error",
+		},
+
+		// Interface methods: packed when pack-interface-methods is on.
+		{
+			name: "interface/collapses when it fits",
+			kind: interfaceMethod, cfg: settings(120),
+			src:  "package p\n\ntype I interface {\n\tDo(\n\t\ta int,\n\t) error\n}\n",
+			want: "Do(a int) error",
+		},
+		{
+			name: "interface/packed",
+			kind: interfaceMethod, cfg: settings(60),
+			src:  "package p\n\ntype I interface {\n\tDo(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdelta []byte,\n\t) error\n}\n",
+			want: "Do(alpha int, beta string, gamma float64,\n\t\tdelta []byte) error",
+		},
+		{
+			name: "interface/unnamed params are packed",
+			kind: interfaceMethod, cfg: settings(40),
+			src:  "package p\n\ntype I interface {\n\tDo(\n\t\tint,\n\t\tstring,\n\t\tfloat64,\n\t\t[]byte,\n\t\tmap[string]int,\n\t) error\n}\n",
+			want: "Do(int, string, float64, []byte,\n\t\tmap[string]int) error",
+		},
+		{
+			name: "interface/not packed when switched off",
+			kind: interfaceMethod, cfg: settings(60, noPacking),
+			src: "package p\n\ntype I interface {\n\tDo(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdelta []byte,\n\t) error\n}\n",
+		},
+
+		// Struct fields: packed when pack-struct-fields is on; tags count.
+		{
+			name: "field/packed",
+			kind: structField, cfg: settings(60),
+			src:  "package p\n\ntype S struct {\n\tHandler func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdelta []byte,\n\t) error\n}\n",
+			want: "Handler func(alpha int, beta string, gamma float64,\n\t\tdelta []byte) error",
+		},
+		{
+			name: "field/not packed when switched off",
+			kind: structField, cfg: settings(60, noPacking),
+			src: "package p\n\ntype S struct {\n\tHandler func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdelta []byte,\n\t) error\n}\n",
+		},
+		{
+			name: "field/several names are kept",
+			kind: structField, cfg: settings(120),
+			src:  "package p\n\ntype S struct {\n\tA, B func(\n\t\tx int,\n\t)\n}\n",
+			want: "A, B func(x int)",
+		},
+		{
+			name: "field/compact tagged one-liner is left alone",
+			kind: structField, cfg: settings(60),
+			src: "package p\n\ntype S struct {\n\tH func(a int, b string) error `json:\"h\" validate:\"required,min=1,max=64\"`\n}\n",
+		},
+		{
+			name: "field/tagged multi-line still collapses",
+			kind: structField, cfg: settings(120),
+			src:  "package p\n\ntype S struct {\n\tH func(\n\t\ta int,\n\t\tb string,\n\t) error `json:\"h\"`\n}\n",
+			want: "H func(a int, b string) error",
+		},
+		{
+			name: "field/tag counts against the packing budget",
+			kind: structField, cfg: settings(80),
+			src:  "package p\n\ntype S struct {\n\tH func(ctx any, request any, response any, options map[string]any, extra []byte, verbose bool) (string, error) `json:\"h\"`\n}\n",
+			want: "H func(ctx any, request any, response any,\n\t\toptions map[string]any, extra []byte,\n\t\tverbose bool) (string, error)",
+		},
+
+		{
+			name: "field/space-indented source keeps spaces",
+			kind: structField, cfg: settings(60),
+			src:  "package p\n\ntype S struct {\n    Handler func(alpha int, beta string,\n        gamma float64, delta []byte) error\n}\n",
+			want: "Handler func(alpha int, beta string, gamma float64,\n        delta []byte) error",
+		},
+		{
+			name: "field/param groups with a tag",
+			kind: structField, cfg: settings(70, groups([]string{"context.Context", "*sql.Tx"})),
+			src:  "package p\n\ntype S struct {\n\tH func(\n\t\tctx context.Context,\n\t\ttx *sql.Tx,\n\t\tquery string,\n\t\targs []any,\n\t) error `json:\"h\"`\n}\n",
+			want: "H func(ctx context.Context, tx *sql.Tx,\n\t\tquery string, args []any) error",
+		},
+		{
+			name: "field/tag too long for the last line moves ) to its own line",
+			kind: structField, cfg: settings(60),
+			src:  "package p\n\ntype S struct {\n\tH func(alpha int, beta string,\n\t\tgamma float64, deltaWithALongName []byte) (string, error) `json:\"handler,omitempty\"`\n}\n",
+			want: "H func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdeltaWithALongName []byte,\n\t) (string, error)",
+		},
+
+		// Guards shared by every formatter.
+		{
+			name: "guard/comment inside the signature blocks the fix",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc F(\n\ta int, // first\n\tb string,\n) error {\n\treturn nil\n}\n",
+		},
+		{
+			name: "guard/already in target shape is not reported",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc F(\n\tfirstParameterWithAVeryLongNameOne, secondParameterWithAVeryLongNameTwo, thirdParameterWithAVeryLongName string,\n\tfourthParameterWithAVeryLongName, fifthParameterWithAVeryLongName int,\n) error {\n\treturn nil\n}\n",
+		},
+		{
+			name: "guard/no params with groups configured",
+			kind: funcDecl, cfg: settings(10, groups([]string{"context.Context"})),
+			src: "package p\n\nfunc NoParamsAtAll() error { return nil }\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, check(t, tt.kind, tt.cfg, tt.src))
+		})
+	}
+}
+
+// When the source cannot be read the guards fail open: the fix is kept.
+func TestFormatter_UnreadableSourceKeepsFix(t *testing.T) {
+	src := "package p\n\nfunc F(\n\ta int,\n\tb string,\n) error {\n\treturn nil\n}\n"
+	fset := token.NewFileSet()
+	sig := firstSig(t, fset, src, funcDecl)
+	loader := source.NewLoader(fset, func(string) ([]byte, error) { return nil, errors.New("unreadable") })
+
+	assert.Equal(t, "func F(a int, b string) error", formatterFor(funcDecl, settings(120)).Check(loader, sig))
+}
+
+func TestFormatter_NilParams(t *testing.T) {
+	fset := token.NewFileSet()
+	loader := source.NewLoader(fset, func(string) ([]byte, error) { return nil, nil })
+	for _, k := range []kind{funcDecl, interfaceMethod, structField} {
+		assert.Empty(t, formatterFor(k, settings(120)).Check(loader, &domain.Signature{FuncType: &ast.FuncType{}}))
+	}
+}
