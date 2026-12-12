@@ -158,7 +158,12 @@ excludes it from the current build (`//go:build ignore`, `//go:build windows`
 on Linux) is skipped even when passed directly as a file argument
 (`sigfmt gen.go`) — the same tolerance `go vet` has. Constraints are
 evaluated with the toolchain's default context, so `//go:build linux`
-stays lintable on Linux. Files with `//line` directives are processed
+and `//go:build unix` stay lintable on Linux. A tag the toolchain can't
+know about, such as `integration` or `e2e`, never excludes a file on its
+own: the file is skipped only if no choice of those tags would satisfy
+the constraint. Files the package loader already left out are never seen,
+so golangci-lint's `run.build-tags` still decides which tagged files get
+linted. Files with `//line` directives are processed
 normally: the directive text survives any suggested fix.
 
 **Example `.golangci.yml`** (verified against a custom v2.12.2 binary — including
