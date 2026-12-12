@@ -440,6 +440,12 @@ keep the file parseable.
 A signature whose formatted text equals what is already there (ignoring the
 indentation of its first line) gets no diagnostic.
 
+A signature that holds a struct or interface literal gofmt always keeps on
+several lines (two or more fields or methods, a tag, or one entry over gofmt's
+30-column one-line size) is also left alone: `sigfmt` writes types on one
+line, and gofmt would undo the fix. Smaller literals collapse the gofmt way,
+for example `cfg struct{ A int }`.
+
 #### Width Calculation
 The linter calculates visual width considering:
 - Tab expansion (`tab-width`, default 8)

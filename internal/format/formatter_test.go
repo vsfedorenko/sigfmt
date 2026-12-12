@@ -277,6 +277,44 @@ func TestFormatters(t *testing.T) {
 			src: "package p\n\nfunc F(\n\tfirstParameterWithAVeryLongNameOne, secondParameterWithAVeryLongNameTwo, thirdParameterWithAVeryLongName string,\n\tfourthParameterWithAVeryLongName, fifthParameterWithAVeryLongName int,\n) error {\n\treturn nil\n}\n",
 		},
 		{
+			name: "guard/constraint with two elements is left alone",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc All[N interface {\n\t*S\n\tast.Node\n}, S any](in int) N {\n\tpanic(0)\n}\n",
+		},
+		{
+			name: "guard/struct param with two fields is left alone",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc F(cfg struct {\n\tA int\n\tB string\n}, x int) {\n}\n",
+		},
+		{
+			name: "guard/struct param with a tag is left alone",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc F(cfg struct {\n\tA int `json:\"a\"`\n}, x int) {\n}\n",
+		},
+		{
+			name: "guard/interface method over gofmt's one-line size is left alone",
+			kind: funcDecl, cfg: settings(120),
+			src: "package p\n\nfunc F(h interface {\n\tM(firstArgument, secondArgument int) error\n}, x int) {\n}\n",
+		},
+		{
+			name: "literal/small struct param collapses the gofmt way",
+			kind: funcDecl, cfg: settings(120),
+			src:  "package p\n\nfunc F(cfg struct {\n\tA int\n}, x int) {\n}\n",
+			want: "func F(cfg struct{ A int }, x int)",
+		},
+		{
+			name: "literal/empty interface param collapses",
+			kind: funcDecl, cfg: settings(120),
+			src:  "package p\n\nfunc F(v interface {\n}, x int) {\n}\n",
+			want: "func F(v interface{}, x int)",
+		},
+		{
+			name: "literal/multi-line func param collapses without a trailing comma",
+			kind: funcDecl, cfg: settings(120),
+			src:  "package p\n\nfunc H(cb func(\n\ta int,\n\tb string,\n) error, x int) {\n}\n",
+			want: "func H(cb func(a int, b string) error, x int)",
+		},
+		{
 			name: "guard/no params with groups configured",
 			kind: funcDecl, cfg: settings(10, groups([]string{"context.Context"})),
 			src: "package p\n\nfunc NoParamsAtAll() error { return nil }\n",

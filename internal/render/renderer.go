@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"go/ast"
 	"go/printer"
+	"go/scanner"
 	"go/token"
 	"strings"
 
@@ -66,7 +67,7 @@ func (r *Renderer) Node(fset *token.FileSet, n ast.Node) string {
 // plainTypeString renders simple type expressions without go/printer.
 // The ok result is false for anything with literals, composite structure,
 // ellipses, funcs, interfaces, structs or generics — those keep the
-// printer path (normalizeSpacing still matters for multi-line output).
+// printer path, whose output normalizeSpacing joins onto one line.
 func plainTypeString(n ast.Node) (string, bool) {
 	switch t := n.(type) {
 	case *ast.Ident:
@@ -125,49 +126,82 @@ func plainTypeString(n ast.Node) (string, bool) {
 	return "", false
 }
 
-// normalizeSpacing collapses runs of whitespace to single spaces and trims
-// the ends — but only OUTSIDE string literals. go/printer output may span
-// multiple lines for composite type expressions; naive strings.Fields
-// would also mangle spaces inside literals (e.g. array-length expressions
-// like [unsafe.Sizeof("a  b")]byte).
+// normalizeSpacing joins go/printer output onto one line. The printer
+// keeps a composite type multi-line when it was multi-line in the source
+// (`interface {\n\t*S\n\tast.Node\n}`), and there a newline separates
+// elements: replacing it with a space would give invalid Go. The text is
+// scanned as Go tokens and re-joined the way gofmt writes a one-line form:
+//
+//   - a newline that ends an element becomes "; " (`interface{ *S; ast.Node }`),
+//     or a space before the closing brace;
+//   - no space after `(` or `[`, and a trailing comma before `)` or `]`
+//     is dropped (`func(a int, b string)`);
+//   - `interface {` and `struct {` lose the space before the brace;
+//   - any other whitespace becomes one space.
+//
+// Token text, string and rune literals included, is copied byte for byte.
 func normalizeSpacing(src string) string {
+	fset := token.NewFileSet()
+	file := fset.AddFile("", -1, len(src))
+	var s scanner.Scanner
+	s.Init(file, []byte(src), nil, 0)
+
 	var sb strings.Builder
 	sb.Grow(len(src))
 
-	inLiteral := false
-	prevSpace := true // trims leading spaces without special-casing index 0
-
-	for i := 0; i < len(src); i++ {
-		ch := src[i]
-
-		if ch == '"' {
-			inLiteral = !inLiteral
-			prevSpace = false
-			sb.WriteByte(ch)
+	prev := token.ILLEGAL
+	prevEnd := 0
+	semi := false // a newline ended the previous element
+	for {
+		pos, tok, lit := s.Scan()
+		if tok == token.EOF {
+			break
+		}
+		if tok == token.SEMICOLON && lit == "\n" {
+			semi = true // automatic semicolon: the newline after an element
 			continue
 		}
-
-		if inLiteral {
-			sb.WriteByte(ch)
-			continue
+		off := file.Offset(pos)
+		text := lit
+		if text == "" {
+			text = tok.String()
 		}
-
-		if ch == ' ' || ch == '	' || ch == '\n' || ch == '\r' {
-			if !prevSpace {
-				sb.WriteByte(' ')
-				prevSpace = true
-			}
-			continue
+		if prev != token.ILLEGAL {
+			sb.WriteString(separator(prev, tok, src[prevEnd:off], semi, &sb))
 		}
-
-		prevSpace = false
-		sb.WriteByte(ch)
+		sb.WriteString(src[off : off+len(text)])
+		prev, prevEnd, semi = tok, off+len(text), false
 	}
+	return sb.String()
+}
 
-	// Trim the trailing space the loop may have appended (inLiteral is
-	// false here for well-formed printer output).
-	out := sb.String()
-	return strings.TrimSuffix(out, " ")
+// separator returns what goes between two tokens given the whitespace gap
+// between them in the printer output. It may trim a trailing comma from sb.
+func separator(prev, next token.Token, gap string, semi bool, sb *strings.Builder) string {
+	closing := next == token.RPAREN || next == token.RBRACK
+	switch {
+	case semi && next == token.RBRACE:
+		return " "
+	case semi && !closing:
+		return "; "
+	case (prev == token.INTERFACE || prev == token.STRUCT) && next == token.LBRACE:
+		return ""
+	case prev == token.LBRACE && next == token.RBRACE:
+		return ""
+	case gap == "":
+		return ""
+	case closing:
+		if prev == token.COMMA && strings.Contains(gap, "\n") {
+			out := strings.TrimSuffix(sb.String(), ",")
+			sb.Reset()
+			sb.WriteString(out)
+		}
+		return ""
+	case (prev == token.LPAREN || prev == token.LBRACK) && strings.Contains(gap, "\n"):
+		return ""
+	default:
+		return " "
+	}
 }
 
 // FieldList converts a list of fields (parameters, results, generics) to a comma-separated string.

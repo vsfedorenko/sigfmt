@@ -43,6 +43,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Fixes no longer produce invalid Go for multi-line type literals.** A
+  signature with a struct or interface literal written on several lines,
+  such as a constraint `[N interface {\n\t*S\n\tast.Node\n}, S any]` or a
+  `cfg struct { A int; B string }` parameter, was collapsed with spaces
+  between the elements (`interface { *S ast.Node }`), which does not
+  compile. Such signatures are now left alone when gofmt would keep the
+  literal on several lines anyway, and smaller literals collapse the gofmt
+  way (`struct{ A int }`, `interface{}`). A multi-line func-typed parameter
+  collapses to `func(a int, b string)` instead of `func( a int, b string, )`,
+  and raw-string tags keep their spaces. Found by running `sigfmt -fix` on
+  `golang.org/x/tools`, where it broke `go/ast/inspector/iter.go`.
 - **Files with `//go:build unix` or a custom tag were silently skipped.**
   The build-constraint check evaluated tags against the default build
   context, which never sets `unix` or user tags such as `integration`, so

@@ -23,7 +23,7 @@ func TestNode(t *testing.T) {
 		{"ArrayType", &ast.ArrayType{Elt: &ast.Ident{Name: "string"}}, "[]string"},
 		{"MapType", &ast.MapType{Key: &ast.Ident{Name: "string"}, Value: &ast.Ident{Name: "int"}}, "map[string]int"},
 		{"FuncType", &ast.FuncType{Params: &ast.FieldList{List: []*ast.Field{{Type: &ast.Ident{Name: "int"}}}}}, "func(int)"},
-		{"InterfaceType", &ast.InterfaceType{Methods: &ast.FieldList{}}, "interface { }"},
+		{"InterfaceType", &ast.InterfaceType{Methods: &ast.FieldList{}}, "interface{}"},
 		{"EmptyFieldList", &ast.FieldList{}, "()"},
 		{"NilNode", nil, ""},
 
@@ -38,7 +38,7 @@ func TestNode(t *testing.T) {
 		{"ChanOfSizedArray", &ast.ChanType{Dir: ast.RECV, Value: &ast.ArrayType{Len: &ast.Ident{Name: "N"}, Elt: &ast.Ident{Name: "byte"}}}, "<-chan [N]byte"},
 		{"EllipsisOfSizedArray", &ast.Ellipsis{Elt: &ast.ArrayType{Len: &ast.Ident{Name: "N"}, Elt: &ast.Ident{Name: "byte"}}}, "...[N]byte"},
 		{"MapOfChan", &ast.MapType{Key: &ast.ChanType{Dir: ast.SEND, Value: &ast.Ident{Name: "int"}}, Value: &ast.Ident{Name: "bool"}}, "map[chan<- int]bool"},
-		{"StructFallsBackToPrinter", &ast.StructType{Fields: &ast.FieldList{List: []*ast.Field{{Type: &ast.Ident{Name: "int"}}}}}, "struct { int }"},
+		{"StructFallsBackToPrinter", &ast.StructType{Fields: &ast.FieldList{List: []*ast.Field{{Type: &ast.Ident{Name: "int"}}}}}, "struct{ int }"},
 	}
 
 	for _, tt := range tests {

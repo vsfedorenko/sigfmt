@@ -10,15 +10,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestNormalizeSpacing verifies whitespace collapsing outside string
-// literals and byte-preservation inside them.
+// TestNormalizeSpacing verifies that go/printer output is joined onto one
+// line as gofmt would write it, with literals preserved byte for byte.
 func TestNormalizeSpacing(t *testing.T) {
 	tests := []struct {
 		name string
 		in   string
 		want string
 	}{
-		{"collapse spaces", "a  b\t c\nd", "a b c d"},
+		{"collapse spaces", "a  b\t c", "a b c"},
+		{"newline between elements becomes a semicolon", "interface {\n\t*S\n\tast.Node\n}", "interface{ *S; ast.Node }"},
+		{"struct fields with a tag", "struct {\n\tA\tint `json:\"a  b\"`\n\tB string\n}", "struct{ A int `json:\"a  b\"`; B string }"},
+		{"empty interface", "interface {\n}", "interface{}"},
+		{"multi-line params drop the trailing comma", "func(\n\ta int,\n\tb string,\n) error", "func(a int, b string) error"},
+		{"multi-line type params", "[\n\tT any,\n]", "[T any]"},
+		{"raw string kept", "[len(`a  b`)]byte", "[len(`a  b`)]byte"},
+		{"rune literal kept", "[len(\"x\") + ' ']byte", "[len(\"x\") + ' ']byte"},
 		{"trim ends", "  x  ", "x"},
 		{"empty", "   ", ""},
 		{
