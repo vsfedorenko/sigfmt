@@ -40,6 +40,10 @@ func TestLinePrefixAndSuffix(t *testing.T) {
 	if missing.LinePrefix(at(0)) != "" || missing.LineSuffix(at(0)) != "" {
 		t.Error("unreadable file should give empty prefix and suffix")
 	}
+	short := NewFile(fset, tf, []byte("package p"))
+	if short.LinePrefix(at(len(src))) != "" {
+		t.Error("position past the content should give an empty prefix")
+	}
 	if f.LineSuffix(token.NoPos) != "" {
 		t.Error("invalid position should give an empty suffix")
 	}

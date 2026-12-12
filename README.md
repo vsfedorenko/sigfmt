@@ -59,6 +59,11 @@ The linter analyzes:
 - **Anonymous functions / Literals** (`var f = func(...)`)
 - **Methods in interfaces** (`type I interface { Method(...) }`)
 - **Struct fields with function type** (`type S struct { Callback func(...) }`)
+- **Struct and interface types written inline**: a table-test struct
+  (`tests := []struct { run func(...) }`), a `var x interface { ... }`, a
+  struct nested in another struct. A type written on one line
+  (`struct{ F func() }`) is left as is, and one inside a signature is
+  formatted together with that signature
 - **Generics (Go 1.18+)**: Correct handling of type parameters `[T any]`.
 
 ## 🛠 Installation

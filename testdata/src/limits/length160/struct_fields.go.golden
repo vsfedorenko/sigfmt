@@ -75,10 +75,8 @@ func ComplexCase() {
 func NestedStructCase() {
 	type Outer struct {
 		Inner struct {
-			// Field in nested struct (anonymous struct not supported by linter)
-			Process func(
-				data string,
-			) error
+			// Field in a nested anonymous struct - checked too
+			Process func(data string) error // want "Signature can be formatted more compactly"
 		}
 
 		// Field in main struct - should be collapsed
@@ -88,12 +86,9 @@ func NestedStructCase() {
 	_ = Outer{}
 }
 
-// Anonymous struct in variable with func field.
-// (anonymous structs not supported by linter)
+// Anonymous struct in variable with func field - checked too.
 var anonymousStruct = struct {
-	Handler func(
-		id string,
-	) error
+	Handler func(id string) error // want "Signature can be formatted more compactly"
 
 	Simple func() error
 }{

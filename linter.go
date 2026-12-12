@@ -72,20 +72,33 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 		if isBuildIgnored(f) {
 			continue
 		}
+		// Struct and interface types are checked wherever they appear:
+		// named, in a var declaration, a composite literal, a field of
+		// another struct. Named types keep their old rule; an inline one
+		// is checked only when it spans several lines (see inlineTypeChecked).
+		named := map[ast.Expr]bool{}
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.FuncDecl:
 				p.checkAndReport(pass, extractor.FuncDecl(pass.Fset, x), funcs, loader)
 			case *ast.FuncLit:
 				p.checkAndReport(pass, extractor.FuncLit(pass.Fset, x), funcs, loader)
+			case *ast.FuncType:
+				// A signature is rewritten as a whole, so a struct or
+				// interface inside it (a parameter, a result, a type
+				// constraint) is not checked on its own: the two edits
+				// would overlap. Bodies are siblings of the FuncType and
+				// are still visited.
+				return false
 			case *ast.TypeSpec:
-				// Only named types: anonymous structs and interfaces
-				// elsewhere are not checked.
-				switch t := x.Type.(type) {
-				case *ast.InterfaceType:
-					p.handleFields(pass, t.Methods, extractor.Method, methods, loader)
-				case *ast.StructType:
-					p.handleFields(pass, t.Fields, extractor.StructField, fields, loader)
+				named[x.Type] = true
+			case *ast.InterfaceType:
+				if named[x] || inlineTypeChecked(pass.Fset, x.Interface, x.Methods) {
+					p.handleFields(pass, x.Methods, extractor.Method, methods, loader)
+				}
+			case *ast.StructType:
+				if named[x] || inlineTypeChecked(pass.Fset, x.Struct, x.Fields) {
+					p.handleFields(pass, x.Fields, extractor.StructField, fields, loader)
 				}
 			}
 			return true
@@ -95,6 +108,18 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 }
 
 const testFileSuffix = "_test.go"
+
+// inlineTypeChecked reports whether an unnamed struct or interface type is
+// checked: only when its fields sit on their own lines. A one-line
+// `struct{ F func(a int) }` is what gofmt keeps for a single short field;
+// wrapping a field inside it would make gofmt spread the type over several
+// lines, a larger change than the fix shows.
+func inlineTypeChecked(fset *token.FileSet, keyword token.Pos, fields *ast.FieldList) bool {
+	if fields == nil || !fields.Closing.IsValid() {
+		return false
+	}
+	return fset.Position(keyword).Line != fset.Position(fields.Closing).Line
+}
 
 func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList, extract extractFunc, formatter format.Formatter, loader *source.Loader) {
 	if fields == nil {
