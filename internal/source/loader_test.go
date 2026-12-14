@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 const probeSrc = "package p\n\nfunc f() {\n\tx := 1\n}\n"

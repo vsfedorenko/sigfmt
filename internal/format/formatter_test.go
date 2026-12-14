@@ -10,11 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/vsfedorenko/sigfmt/internal/astinfo"
 	"github.com/vsfedorenko/sigfmt/internal/config"
-	"github.com/vsfedorenko/sigfmt/internal/domain"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
 	"github.com/vsfedorenko/sigfmt/internal/render"
+	"github.com/vsfedorenko/sigfmt/internal/signature"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 // kind picks which signature in the fixture to check, and with which
@@ -30,13 +29,13 @@ const (
 
 // firstSig parses src and extracts the first signature of the given kind,
 // the way the linter does (struct tags become SuffixText).
-func firstSig(t *testing.T, fset *token.FileSet, src string, k kind) *domain.Signature {
+func firstSig(t *testing.T, fset *token.FileSet, src string, k kind) *signature.Signature {
 	t.Helper()
 	f, err := parser.ParseFile(fset, "src.go", src, 0)
 	require.NoError(t, err)
-	ex := astinfo.New(render.New(config.New(nil).TabWidth))
+	ex := signature.New(render.New(config.New(nil).TabWidth))
 
-	var sig *domain.Signature
+	var sig *signature.Signature
 	ast.Inspect(f, func(n ast.Node) bool {
 		if sig != nil {
 			return false
@@ -481,6 +480,6 @@ func TestFormatter_NilParams(t *testing.T) {
 	fset := token.NewFileSet()
 	loader := source.NewLoader(fset, func(string) ([]byte, error) { return nil, nil })
 	for _, k := range []kind{funcDecl, interfaceMethod, structField} {
-		assert.Empty(t, formatterFor(k, settings(120)).Check(loader, &domain.Signature{FuncType: &ast.FuncType{}}))
+		assert.Empty(t, formatterFor(k, settings(120)).Check(loader, &signature.Signature{FuncType: &ast.FuncType{}}))
 	}
 }

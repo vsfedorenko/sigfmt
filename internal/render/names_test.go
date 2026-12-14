@@ -1,4 +1,4 @@
-package field
+package render
 
 import (
 	"go/ast"
@@ -26,8 +26,8 @@ func TestRenderNames(t *testing.T) {
 				idents = append(idents, ast.NewIdent(name))
 			}
 
-			got := RenderNames(idents)
-			assert.Equal(t, tt.want, got, "RenderNames()")
+			got := Names(idents)
+			assert.Equal(t, tt.want, got, "Names()")
 		})
 	}
 }

@@ -6,11 +6,9 @@ import (
 	"strings"
 
 	"github.com/vsfedorenko/sigfmt/internal/config"
-	"github.com/vsfedorenko/sigfmt/internal/domain"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/field"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/text"
 	"github.com/vsfedorenko/sigfmt/internal/render"
+	"github.com/vsfedorenko/sigfmt/internal/signature"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 // packer renders a signature across several lines, fitting as many params
@@ -22,7 +20,7 @@ type packer struct {
 }
 
 // pack renders the head, type params, the packed params and the results.
-func (p packer) pack(file *source.File, sig *domain.Signature) string {
+func (p packer) pack(file *source.File, sig *signature.Signature) string {
 	fset := file.Fset()
 
 	baseIndent := file.Indent(sig.Start)
@@ -70,7 +68,7 @@ func (p packer) pack(file *source.File, sig *domain.Signature) string {
 // even on a line of their own after the params' `)` at the signature's
 // indent, together with the rest of the line. Then only wrapping the
 // result list itself can keep the line within the limit.
-func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, baseIndent string) bool {
+func (p packer) resultsOverflow(fset *token.FileSet, sig *signature.Signature, baseIndent string) bool {
 	res := sig.FuncType.Results
 	if res == nil || len(res.List) == 0 || (len(res.List) == 1 && len(res.List[0].Names) == 0) {
 		return false // no results, or a single unnamed type without parentheses
@@ -86,7 +84,7 @@ func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, base
 // does not: gofmt moves it to its own lines once the signature spans
 // several, so only the brace counts. Anything else, such as a struct tag,
 // stays whole.
-func lineRest(sig *domain.Signature) string {
+func lineRest(sig *signature.Signature) string {
 	if strings.HasPrefix(sig.SuffixText, " {") {
 		return " {"
 	}
@@ -99,7 +97,7 @@ func lineRest(sig *domain.Signature) string {
 // on their line. That is the params' `(` — packing can break the line
 // after it — or, with no params, `()`, the results and the rest of the
 // line.
-func (p packer) typeParamsOverflow(fset *token.FileSet, sig *domain.Signature) bool {
+func (p packer) typeParamsOverflow(fset *token.FileSet, sig *signature.Signature) bool {
 	ft := sig.FuncType
 	if ft.TypeParams == nil || len(ft.TypeParams.List) == 0 {
 		return false
@@ -148,7 +146,7 @@ func (p packer) wrapList(fset *token.FileSet, fl *ast.FieldList, openBracket, cl
 // of the line before the `(`, or -1 to take it from the one-line form.
 // resultsLen is the width of the results in the one-line form; trailer is
 // the width of what follows the `)` on its line.
-func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, indent string, resultsLen, trailer, start int) string {
+func (p packer) params(fset *token.FileSet, sig *signature.Signature, baseIndent, indent string, resultsLen, trailer, start int) string {
 	fl := sig.FuncType.Params
 	if len(fl.List) == 0 {
 		return "()"
@@ -186,7 +184,7 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 // lineWriter.close), so each line reserves the tag and the results.
 // Untagged signatures reserve nothing here: only the last field makes room
 // for `)`, the results and the rest of the line (lineWriter.add).
-func (p packer) trailerLen(sig *domain.Signature, trailer int) int {
+func (p packer) trailerLen(sig *signature.Signature, trailer int) int {
 	if !sig.Tagged {
 		return 0
 	}
@@ -219,7 +217,7 @@ func (p packer) matchesGroup(fset *token.FileSet, list []*ast.Field, start int, 
 // renderField renders a single field: names and type.
 func (p packer) renderField(fset *token.FileSet, f *ast.Field) string {
 	typ := p.renderer.Node(fset, f.Type)
-	if names := field.RenderNames(f.Names); names != "" {
+	if names := render.Names(f.Names); names != "" {
 		return names + " " + typ
 	}
 	return typ
@@ -237,7 +235,7 @@ func (p packer) remainingLen(fset *token.FileSet, fields []*ast.Field) int {
 	return n
 }
 
-func (p packer) width(s string) int { return text.VisualLength(s, p.config.TabWidth) }
+func (p packer) width(s string) int { return render.Width(s, p.config.TabWidth) }
 
 // lineWriter accumulates packed params, wrapping at the line limit.
 type lineWriter struct {

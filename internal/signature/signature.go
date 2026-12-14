@@ -1,4 +1,8 @@
-package domain
+// Package signature describes a function signature found in the source:
+// where it is, how it reads on one line and what surrounds it on its
+// lines. An Extractor builds one from a declaration, a literal, an
+// interface method, a func-typed struct field or a named func type.
+package signature
 
 import (
 	"go/ast"

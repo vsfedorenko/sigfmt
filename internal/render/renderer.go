@@ -1,3 +1,5 @@
+// Package render prints AST nodes and names as the one-line text a
+// signature is built from, and measures how wide that text is on screen.
 package render
 
 import (
@@ -7,8 +9,6 @@ import (
 	"go/scanner"
 	"go/token"
 	"strings"
-
-	"github.com/vsfedorenko/sigfmt/internal/pkg/field"
 )
 
 // Renderer handles AST-to-text rendering and indentation calculations.
@@ -218,7 +218,7 @@ func (r *Renderer) FieldList(fset *token.FileSet, fl *ast.FieldList, openBracket
 			sb.WriteString(", ")
 		}
 
-		names := field.RenderNames(f.Names)
+		names := Names(f.Names)
 		if names != "" {
 			sb.WriteString(names)
 			sb.WriteString(" ")

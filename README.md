@@ -1131,12 +1131,16 @@ The project uses `Makefile` for common development tasks:
 
 *   `linter.go`: the analyzer. It walks the syntax tree and sends each
     signature to the formatter for its kind.
-*   `internal/astinfo`: turns AST nodes into signatures (head, one-line text,
-    positions).
+*   `internal/signature`: the `Signature` type and the extractor that builds
+    one from an AST node (head, one-line text, positions).
 *   `internal/format`: one formatter per kind of signature (`Func`,
     `InterfaceMethod`, `StructField`). They share the collapse and pack steps
     (`formatter.go`, `pack.go`) and the comment and no-op guards.
-*   `internal/render`: renders AST nodes to text without `go/printer`.
+*   `internal/render`: prints AST nodes as one-line text and measures how
+    wide text is on screen.
+*   `internal/source`: reads a file's bytes once per pass and answers what
+    the AST cannot: a line's indentation, the text around a signature.
+*   `internal/config`: the settings and their defaults.
 *   `cmd/sigfmt`: the standalone CLI.
 
 ### Fuzzing

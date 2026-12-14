@@ -14,10 +14,9 @@ import (
 	"strings"
 
 	"github.com/vsfedorenko/sigfmt/internal/config"
-	"github.com/vsfedorenko/sigfmt/internal/domain"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/text"
 	"github.com/vsfedorenko/sigfmt/internal/render"
+	"github.com/vsfedorenko/sigfmt/internal/signature"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 const (
@@ -29,7 +28,7 @@ const (
 type Formatter interface {
 	// Check returns the signature's new text, or "" when no change is
 	// warranted.
-	Check(loader *source.Loader, sig *domain.Signature) string
+	Check(loader *source.Loader, sig *signature.Signature) string
 }
 
 // base holds what every formatter shares.
@@ -54,7 +53,7 @@ func newBase(cfg config.Settings, r *render.Renderer) base {
 //
 // The loader caches file bytes per pass. When the source cannot be read
 // the guards fail open (the diagnostic is kept).
-func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*source.File, *domain.Signature) string) string {
+func (b base) check(loader *source.Loader, sig *signature.Signature, propose func(*source.File, *signature.Signature) string) string {
 	if sig.FuncType == nil || sig.FuncType.Params == nil {
 		return ""
 	}
@@ -86,7 +85,7 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 // format is the decision every kind shares: collapse to one line when the
 // signature fits, otherwise pack it when packing is wanted. packKind is the
 // kind's own packing switch (pack-interface-methods, pack-struct-fields).
-func (b base) format(file *source.File, sig *domain.Signature, packKind bool) string {
+func (b base) format(file *source.File, sig *signature.Signature, packKind bool) string {
 	if b.isOneLine(file, sig) && b.prefixLen(sig)+b.width(sig.OneLineText)+b.braceLen(sig) <= b.config.MaxLineLen {
 		// Already on one line, and the line fits up to the end of the
 		// signature: any overflow is the doing of what follows it (a
@@ -110,7 +109,7 @@ func (b base) format(file *source.File, sig *domain.Signature, packKind bool) st
 // their line and are not wrapped yet: they cannot fit even after a `)` on
 // a line of its own, and the source has them on the line of their `(`.
 // Only wrapping them fixes that, whatever the layout of the params.
-func (b base) resultsUnwrapped(file *source.File, sig *domain.Signature) bool {
+func (b base) resultsUnwrapped(file *source.File, sig *signature.Signature) bool {
 	fset := file.Fset()
 	if !b.packer.resultsOverflow(fset, sig, file.Indent(sig.Start)) {
 		return false
@@ -123,7 +122,7 @@ func (b base) resultsUnwrapped(file *source.File, sig *domain.Signature) bool {
 // on the signature's first line: they overflow in the one-line form and
 // the source has them on the line of their `[`. Only wrapping them fixes
 // that, whatever the layout of the params.
-func (b base) typeParamsUnwrapped(fset *token.FileSet, sig *domain.Signature) bool {
+func (b base) typeParamsUnwrapped(fset *token.FileSet, sig *signature.Signature) bool {
 	if !b.packer.typeParamsOverflow(fset, sig) {
 		return false
 	}
@@ -134,14 +133,14 @@ func (b base) typeParamsUnwrapped(fset *token.FileSet, sig *domain.Signature) bo
 // fitsOneLine reports whether the whole line fits the limit with the
 // signature on it in one-line form: the code before it, the signature and
 // the code after it (a body's ` {`, a struct tag).
-func (b base) fitsOneLine(sig *domain.Signature) bool {
+func (b base) fitsOneLine(sig *signature.Signature) bool {
 	return b.prefixLen(sig)+b.width(sig.OneLineText)+b.width(sig.SuffixText) <= b.config.MaxLineLen
 }
 
 // braceLen is the width of a body's ` {` when nothing follows it on the
 // line. That brace cannot leave the signature's line, so it counts as part
 // of the signature; a one-line body after it does not (see format).
-func (b base) braceLen(sig *domain.Signature) int {
+func (b base) braceLen(sig *signature.Signature) int {
 	if sig.SuffixText == " {" {
 		return 2
 	}
@@ -149,11 +148,11 @@ func (b base) braceLen(sig *domain.Signature) int {
 }
 
 // prefixLen is the visual width of the line before the signature.
-func (b base) prefixLen(sig *domain.Signature) int { return b.width(sig.PrefixText) }
+func (b base) prefixLen(sig *signature.Signature) int { return b.width(sig.PrefixText) }
 
-func (b base) width(s string) int { return text.VisualLength(s, b.config.TabWidth) }
+func (b base) width(s string) int { return render.Width(s, b.config.TabWidth) }
 
-func (b base) isOneLine(file *source.File, sig *domain.Signature) bool {
+func (b base) isOneLine(file *source.File, sig *signature.Signature) bool {
 	fset := file.Fset()
 	return fset.Position(sig.Start).Line == fset.Position(sig.End).Line
 }
@@ -166,7 +165,7 @@ func (b base) isOneLine(file *source.File, sig *domain.Signature) bool {
 // field, so when it runs past the limit it is wrapped like any other, as
 // long as the params' `(` itself is within the limit: wrapping after a `(`
 // already past it (a func literal deep in a call) would not shorten the line.
-func (b base) paramsVertical(file *source.File, sig *domain.Signature) bool {
+func (b base) paramsVertical(file *source.File, sig *signature.Signature) bool {
 	params := sig.FuncType.Params.List
 	if len(params) > 0 && b.isOneLine(file, sig) && b.paramsOpenFits(file, sig) {
 		return false
@@ -176,7 +175,7 @@ func (b base) paramsVertical(file *source.File, sig *domain.Signature) bool {
 
 // paramsOpenFits reports whether the line up to and including the params'
 // `(` fits the limit.
-func (b base) paramsOpenFits(file *source.File, sig *domain.Signature) bool {
+func (b base) paramsOpenFits(file *source.File, sig *signature.Signature) bool {
 	head, ok := file.Range(sig.Start, sig.FuncType.Params.Opening+1)
 	return ok && b.prefixLen(sig)+b.width(head) <= b.config.MaxLineLen
 }

@@ -1,4 +1,4 @@
-package text
+package render
 
 import (
 	"testing"
@@ -24,8 +24,8 @@ func TestVisualLength(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := VisualLength(tt.input, tt.tabWidth)
-			assert.Equal(t, tt.want, got, "VisualLength(%q, %d)", tt.input, tt.tabWidth)
+			got := Width(tt.input, tt.tabWidth)
+			assert.Equal(t, tt.want, got, "Width(%q, %d)", tt.input, tt.tabWidth)
 		})
 	}
 }

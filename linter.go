@@ -8,12 +8,11 @@ import (
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
-	"github.com/vsfedorenko/sigfmt/internal/astinfo"
 	"github.com/vsfedorenko/sigfmt/internal/config"
-	"github.com/vsfedorenko/sigfmt/internal/domain"
 	"github.com/vsfedorenko/sigfmt/internal/format"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
 	"github.com/vsfedorenko/sigfmt/internal/render"
+	"github.com/vsfedorenko/sigfmt/internal/signature"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 const (
@@ -54,7 +53,7 @@ func (p *PluginLineWrap) GetLoadMode() string {
 // run executes the analysis pass.
 func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 	renderer := render.New(p.settings.TabWidth)
-	extractor := astinfo.New(renderer)
+	extractor := signature.New(renderer)
 	funcs := format.NewFunc(p.settings, renderer)
 	methods := format.NewInterfaceMethod(p.settings, renderer)
 	fields := format.NewStructField(p.settings, renderer)
@@ -151,12 +150,12 @@ func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList
 	}
 }
 
-// extractFunc extracts a *domain.Signature from an AST field. Interface
+// extractFunc extracts a *signature.Signature from an AST field. Interface
 // methods are always single-name; struct fields may declare several names
 // at once, which the extractor renders and rewrites together.
-type extractFunc = func(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *domain.Signature
+type extractFunc = func(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *signature.Signature
 
-func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *domain.Signature, formatter format.Formatter, loader *source.Loader) {
+func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *signature.Signature, formatter format.Formatter, loader *source.Loader) {
 	if sig == nil {
 		return
 	}
@@ -166,7 +165,7 @@ func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *domain.Signatu
 	}
 }
 
-func (p *PluginLineWrap) report(pass *analysis.Pass, sig *domain.Signature, newText string) {
+func (p *PluginLineWrap) report(pass *analysis.Pass, sig *signature.Signature, newText string) {
 	pass.Report(analysis.Diagnostic{
 		Pos:     sig.DiagPos,
 		End:     sig.DiagPos,

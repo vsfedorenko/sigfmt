@@ -1,13 +1,10 @@
-// Package astinfo turns AST nodes into domain.Signature values.
-package astinfo
+package signature
 
 import (
 	"go/ast"
 	"go/token"
 	"strings"
 
-	"github.com/vsfedorenko/sigfmt/internal/domain"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/field"
 	"github.com/vsfedorenko/sigfmt/internal/render"
 )
 
@@ -22,7 +19,7 @@ func New(renderer *render.Renderer) *Extractor {
 }
 
 // FuncDecl extracts a function or method declaration.
-func (e *Extractor) FuncDecl(fset *token.FileSet, decl *ast.FuncDecl) *domain.Signature {
+func (e *Extractor) FuncDecl(fset *token.FileSet, decl *ast.FuncDecl) *Signature {
 	head := "func " + decl.Name.Name
 	if decl.Recv != nil {
 		head = "func " + e.renderer.FieldList(fset, decl.Recv, "(", ")") + " " + decl.Name.Name
@@ -31,13 +28,13 @@ func (e *Extractor) FuncDecl(fset *token.FileSet, decl *ast.FuncDecl) *domain.Si
 }
 
 // FuncLit extracts a function literal.
-func (e *Extractor) FuncLit(fset *token.FileSet, lit *ast.FuncLit) *domain.Signature {
+func (e *Extractor) FuncLit(fset *token.FileSet, lit *ast.FuncLit) *Signature {
 	return e.signature(fset, lit.Type.Func, "func", lit.Type)
 }
 
 // Method extracts an interface method. Interface methods are always
 // declared with a single name.
-func (e *Extractor) Method(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *domain.Signature {
+func (e *Extractor) Method(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *Signature {
 	if len(names) == 0 {
 		return nil
 	}
@@ -48,18 +45,18 @@ func (e *Extractor) Method(fset *token.FileSet, names []*ast.Ident, ft *ast.Func
 // with several names (`Handler, Fallback func(...)`); all of them are
 // rendered and rewritten together — dropping any would silently delete a
 // struct field.
-func (e *Extractor) StructField(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *domain.Signature {
+func (e *Extractor) StructField(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *Signature {
 	if len(names) == 0 {
 		return nil
 	}
-	return e.signature(fset, names[0].Pos(), field.RenderNames(names)+" func", ft)
+	return e.signature(fset, names[0].Pos(), render.Names(names)+" func", ft)
 }
 
 // FuncType extracts a named func type (`type Handler func(...)`). The
 // signature starts at its `func` keyword: the name and any type params
 // before it stay as written and count as the line's prefix. It returns nil
 // when the keyword has no position.
-func (e *Extractor) FuncType(fset *token.FileSet, ft *ast.FuncType) *domain.Signature {
+func (e *Extractor) FuncType(fset *token.FileSet, ft *ast.FuncType) *Signature {
 	if !ft.Func.IsValid() || ft.Params == nil {
 		return nil
 	}
@@ -68,7 +65,7 @@ func (e *Extractor) FuncType(fset *token.FileSet, ft *ast.FuncType) *domain.Sign
 
 // signature builds the Signature spanning start to the end of the params
 // or results. It returns nil when a position is missing.
-func (e *Extractor) signature(fset *token.FileSet, start token.Pos, head string, ft *ast.FuncType) *domain.Signature {
+func (e *Extractor) signature(fset *token.FileSet, start token.Pos, head string, ft *ast.FuncType) *Signature {
 	end := ft.Params.End()
 	diagPos := ft.Params.Closing
 	if ft.Results != nil {
@@ -91,7 +88,7 @@ func (e *Extractor) signature(fset *token.FileSet, start token.Pos, head string,
 		sb.WriteString(e.renderer.Results(fset, ft.Results))
 	}
 
-	return &domain.Signature{
+	return &Signature{
 		Start:       start,
 		End:         end,
 		DiagPos:     diagPos,

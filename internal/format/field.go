@@ -2,9 +2,9 @@ package format
 
 import (
 	"github.com/vsfedorenko/sigfmt/internal/config"
-	"github.com/vsfedorenko/sigfmt/internal/domain"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
 	"github.com/vsfedorenko/sigfmt/internal/render"
+	"github.com/vsfedorenko/sigfmt/internal/signature"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 // StructField formats func-typed struct fields. With pack-struct-fields on
@@ -17,8 +17,8 @@ func NewStructField(cfg config.Settings, r *render.Renderer) *StructField {
 	return &StructField{newBase(cfg, r)}
 }
 
-func (s *StructField) Check(loader *source.Loader, sig *domain.Signature) string {
-	return s.check(loader, sig, func(file *source.File, sig *domain.Signature) string {
+func (s *StructField) Check(loader *source.Loader, sig *signature.Signature) string {
+	return s.check(loader, sig, func(file *source.File, sig *signature.Signature) string {
 		return s.format(file, sig, s.config.PackStructFields)
 	})
 }

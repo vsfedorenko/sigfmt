@@ -1,4 +1,4 @@
-package astinfo
+package signature
 
 import (
 	"go/ast"

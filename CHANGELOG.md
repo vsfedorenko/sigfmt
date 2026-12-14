@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   params stay on the first line when they fit there.
 
 ### Changed
+- **Internal packages follow Go's usual layout.** `internal/pkg/source` is
+  now `internal/source`; the one-function packages `internal/pkg/text` and
+  `internal/pkg/field` are folded into `internal/render` (`render.Width`,
+  `render.Names`); `internal/domain` and `internal/astinfo` are merged into
+  `internal/signature`, which holds the `Signature` type and the extractor
+  that builds it. No behaviour changes.
 - **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
   and `golang.org/x/tools` v0.50+ requires Go 1.26, which blocked every
   dependency update since then. `go.mod` now declares `go 1.26.0`.

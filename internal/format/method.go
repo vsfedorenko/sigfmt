@@ -2,9 +2,9 @@ package format
 
 import (
 	"github.com/vsfedorenko/sigfmt/internal/config"
-	"github.com/vsfedorenko/sigfmt/internal/domain"
-	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
 	"github.com/vsfedorenko/sigfmt/internal/render"
+	"github.com/vsfedorenko/sigfmt/internal/signature"
+	"github.com/vsfedorenko/sigfmt/internal/source"
 )
 
 // InterfaceMethod formats interface method signatures. With
@@ -17,8 +17,8 @@ func NewInterfaceMethod(cfg config.Settings, r *render.Renderer) *InterfaceMetho
 	return &InterfaceMethod{newBase(cfg, r)}
 }
 
-func (m *InterfaceMethod) Check(loader *source.Loader, sig *domain.Signature) string {
-	return m.check(loader, sig, func(file *source.File, sig *domain.Signature) string {
+func (m *InterfaceMethod) Check(loader *source.Loader, sig *signature.Signature) string {
+	return m.check(loader, sig, func(file *source.File, sig *signature.Signature) string {
 		return m.format(file, sig, m.config.PackInterfaceMethods)
 	})
 }
