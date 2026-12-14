@@ -64,6 +64,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **A second `-fix` run no longer undoes the first in aligned blocks.** In a
+  `var` block or a composite literal, gofmt pads a name to the longest one
+  around it, and that padding counted against the limit. A signature pushed
+  past the limit only by padding for a line below it was wrapped, gofmt then
+  dropped the padding, and the next run collapsed it again. Padding now
+  counts only as far as the lines above still call for it once the
+  signature spans several lines (none for a composite literal's value). Seen
+  in golang.org/x/tools at a limit of 60.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never
