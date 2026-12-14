@@ -37,7 +37,7 @@ func (p packer) pack(file *source.File, sig *domain.Signature) string {
 	// right after the `]` that closes them on the parent-indent line.
 	paramsStart := -1
 	if p.typeParamsOverflow(fset, sig) {
-		sb.WriteString(p.wrapTypeParams(fset, sig.FuncType.TypeParams, baseIndent, baseIndent+indentUnit))
+		sb.WriteString(p.wrapList(fset, sig.FuncType.TypeParams, "[", "]", baseIndent, baseIndent+indentUnit))
 		paramsStart = p.width(baseIndent) + 1
 	} else if sig.FuncType.TypeParams != nil {
 		sb.WriteString(p.renderer.FieldList(fset, sig.FuncType.TypeParams, "[", "]"))
@@ -49,9 +49,43 @@ func (p packer) pack(file *source.File, sig *domain.Signature) string {
 		results = p.renderer.Results(fset, sig.FuncType.Results)
 	}
 
-	sb.WriteString(p.params(fset, sig, baseIndent, baseIndent+indentUnit, results, paramsStart))
-	sb.WriteString(results)
+	// What follows the params' `)` on its line: the results and the rest
+	// of the line, or only ` (` when the results are wrapped themselves.
+	trailer := p.width(results) + p.width(sig.SuffixText)
+	wrapResults := p.resultsOverflow(fset, sig, baseIndent)
+	if wrapResults {
+		trailer = 2
+	}
+
+	sb.WriteString(p.params(fset, sig, baseIndent, baseIndent+indentUnit, p.width(results), trailer, paramsStart))
+	if wrapResults {
+		sb.WriteString(" " + p.wrapList(fset, sig.FuncType.Results, "(", ")", baseIndent, baseIndent+indentUnit))
+	} else {
+		sb.WriteString(results)
+	}
 	return sb.String()
+}
+
+// resultsOverflow reports whether the results in parentheses cannot fit
+// even on a line of their own after the params' `)` at the signature's
+// indent, together with the rest of the line. Then only wrapping the
+// result list itself can keep the line within the limit.
+func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, baseIndent string) bool {
+	res := sig.FuncType.Results
+	if res == nil || len(res.List) == 0 || (len(res.List) == 1 && len(res.List[0].Names) == 0) {
+		return false // no results, or a single unnamed type without parentheses
+	}
+	// A body's ` {` stays on the line, but a one-line body after it does
+	// not: gofmt moves it to its own lines once the signature spans
+	// several, so only the brace counts.
+	suffix := sig.SuffixText
+	if strings.HasPrefix(suffix, " {") {
+		suffix = " {"
+	}
+	return p.width(baseIndent)+
+		1+
+		p.width(p.renderer.Results(fset, res))+
+		p.width(suffix) > p.config.MaxLineLen
 }
 
 // typeParamsOverflow reports whether the line cannot fit without wrapping
@@ -67,9 +101,13 @@ func (p packer) typeParamsOverflow(fset *token.FileSet, sig *domain.Signature) b
 	}
 	rest := 1
 	if len(ft.Params.List) == 0 {
-		rest = 2 + p.width(sig.SuffixText)
-		if ft.Results != nil {
-			rest += p.width(p.renderer.Results(fset, ft.Results))
+		switch {
+		case p.resultsOverflow(fset, sig, ""):
+			rest = 4 // `() (`: the results are wrapped after it
+		case ft.Results != nil:
+			rest = 2 + p.width(p.renderer.Results(fset, ft.Results)) + p.width(sig.SuffixText)
+		default:
+			rest = 2 + p.width(sig.SuffixText)
 		}
 	}
 	return p.width(sig.PrefixText)+
@@ -78,29 +116,34 @@ func (p packer) typeParamsOverflow(fset *token.FileSet, sig *domain.Signature) b
 		rest > p.config.MaxLineLen
 }
 
-// wrapTypeParams renders the type params in gofmt's split form: `[` ends
-// the first line, the type params are packed on indented lines, and `]`
-// sits on the parent-indent line after a trailing comma.
+// wrapList renders a type-param or result list in gofmt's split form: the
+// open bracket ends the first line, the fields are packed on indented
+// lines, and the close bracket sits on the parent-indent line after a
+// trailing comma.
 //
 //	func Map[
 //		Key comparable, Value any,
-//	](m map[Key]Value) []Key
-func (p packer) wrapTypeParams(fset *token.FileSet, tp *ast.FieldList, baseIndent, indent string) string {
-	w := p.newLineWriter("[", indent, baseIndent, 0, 0, 0)
+//	](m map[Key]Value) (
+//		keys []Key, values []Value,
+//	)
+func (p packer) wrapList(fset *token.FileSet, fl *ast.FieldList, openBracket, closeBracket, baseIndent, indent string) string {
+	w := p.newLineWriter(openBracket, indent, baseIndent, 0, 0, 0)
 	w.newLine(indent)
-	for _, f := range tp.List {
+	for _, f := range fl.List {
 		w.add(p.renderField(fset, f), false)
 	}
 	w.line.WriteString(",")
 	w.newLine(baseIndent)
-	w.line.WriteString("]")
+	w.line.WriteString(closeBracket)
 	w.lines = append(w.lines, w.line.String())
 	return strings.Join(w.lines, "\n")
 }
 
 // params packs the parameter list, brackets included. start is the width
 // of the line before the `(`, or -1 to take it from the one-line form.
-func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, indent, results string, start int) string {
+// resultsLen is the width of the results in the one-line form; trailer is
+// the width of what follows the `)` on its line.
+func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, indent string, resultsLen, trailer, start int) string {
 	fl := sig.FuncType.Params
 	if len(fl.List) == 0 {
 		return "()"
@@ -113,12 +156,11 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 		startLen = p.width(sig.PrefixText) +
 			p.width(sig.OneLineText) -
 			p.width(p.renderer.FieldList(fset, fl, "(", ")")) -
-			p.width(results) +
+			resultsLen +
 			1
 	}
 
-	closeTrailerLen := p.width(sig.SuffixText) + p.width(results)
-	w := p.newLineWriter("(", indent, baseIndent, startLen, p.trailerLen(sig, results), closeTrailerLen)
+	w := p.newLineWriter("(", indent, baseIndent, startLen, p.trailerLen(sig, trailer), trailer)
 
 	for i := 0; i < len(fl.List); {
 		n, isGroup := p.groupAt(fset, fl.List, i)
@@ -139,11 +181,11 @@ func (p packer) params(fset *token.FileSet, sig *domain.Signature, baseIndent, i
 // lineWriter.close), so each line reserves the tag and the results.
 // Untagged signatures reserve nothing here: only the last field makes room
 // for `)`, the results and the rest of the line (lineWriter.add).
-func (p packer) trailerLen(sig *domain.Signature, results string) int {
+func (p packer) trailerLen(sig *domain.Signature, trailer int) int {
 	if !sig.Tagged {
 		return 0
 	}
-	return p.width(sig.SuffixText) + p.width(results)
+	return trailer
 }
 
 // groupAt returns how many fields starting at i to emit together, and
