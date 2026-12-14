@@ -59,3 +59,84 @@ func indexOf(t *testing.T, s, sub string) int {
 	t.Fatalf("%q not found", sub)
 	return -1
 }
+
+func TestWrappedLinePrefix(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string // the signature starts at the first "func"
+		want string
+	}{
+		{
+			name: "no padding",
+			src:  "var (\n\tx = func() {}\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "padding for a line below is dropped",
+			src:  "var (\n\tx           = func() {}\n\tlongerName = 1\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "padding for a line above is kept",
+			src:  "var (\n\tlongerName = 1\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx          = ",
+		},
+		{
+			name: "only as much as the lines above need",
+			src:  "var (\n\tabc        = 1\n\tx          = func() {}\n\tlongerName = 2\n)\n",
+			want: "\tx   = ",
+		},
+		{
+			name: "a comment line ends the lines above",
+			src:  "var (\n\tlongerName = 1\n\t// note\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "a long comment line ends the lines above",
+			src:  "var (\n\tlongerName = 1\n\t// abcdefg reaches the column\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "a deeper line ends the lines above",
+			src:  "var (\n\tlongerName = g(\n\t\tvalue     z)\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "a blank line ends the lines above",
+			src:  "var (\n\tlongerName = 1\n\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "a struct field keeps the padding above",
+			src:  "type S struct {\n\tLongerName int\n\tF          func()\n}\n",
+			want: "\tF          ",
+		},
+		{
+			name: "a key's value is not aligned once wrapped",
+			src:  "var m = T{\n\tLongerKey: 1,\n\tK:         func() {},\n}\n",
+			want: "\tK: ",
+		},
+		{
+			name: "spaces in a string are not padding",
+			src:  "var x = f(\"a  b\", func() {})\n",
+			want: "var x = f(\"a  b\", ",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+			tf := fset.AddFile("p.go", -1, len(tt.src))
+			tf.SetLinesForContent([]byte(tt.src))
+			f := NewFile(fset, tf, []byte(tt.src))
+			pos := tf.Pos(indexOf(t, tt.src, "func"))
+			if got := f.WrappedLinePrefix(pos); got != tt.want {
+				t.Errorf("WrappedLinePrefix = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	missing := &File{}
+	if missing.WrappedLinePrefix(token.NoPos) != "" {
+		t.Error("unreadable file should give an empty prefix")
+	}
+}

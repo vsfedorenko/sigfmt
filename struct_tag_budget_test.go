@@ -103,7 +103,7 @@ func TestStructTagSecondPassAfterGofmt(t *testing.T) {
 }
 
 // visualLenForTest expands tabs the way the linter budgets lines (8-wide
-// tab stops), matching internal/pkg/render.Width semantics.
+// tab stops), matching internal/render.Width semantics.
 func visualLenForTest(s string) int {
 	col := 0
 	for _, r := range s {

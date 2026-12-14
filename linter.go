@@ -24,20 +24,21 @@ func init() {
 	register.Plugin(analyzerName, New)
 }
 
-// PluginLineWrap implements the register.LinterPlugin interface.
-type PluginLineWrap struct {
+// plugin is the golangci-lint module plugin: register.LinterPlugin over the
+// sigfmt settings.
+type plugin struct {
 	settings config.Settings
 }
 
 // New returns a new instance of the sigfmt linter plugin.
 func New(settings any) (register.LinterPlugin, error) {
-	return &PluginLineWrap{
+	return &plugin{
 		settings: config.New(settings),
 	}, nil
 }
 
 // BuildAnalyzers returns the analysis.Analyzer definition.
-func (p *PluginLineWrap) BuildAnalyzers() ([]*analysis.Analyzer, error) {
+func (p *plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 	return []*analysis.Analyzer{{
 		Name: analyzerName,
 		Doc:  analyzerDoc,
@@ -46,12 +47,12 @@ func (p *PluginLineWrap) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 }
 
 // GetLoadMode returns the LoadMode required for the analyzer.
-func (p *PluginLineWrap) GetLoadMode() string {
+func (p *plugin) GetLoadMode() string {
 	return register.LoadModeSyntax
 }
 
 // run executes the analysis pass.
-func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
+func (p *plugin) run(pass *analysis.Pass) (any, error) {
 	renderer := render.New(p.settings.TabWidth)
 	extractor := signature.New(renderer)
 	funcs := format.NewFunc(p.settings, renderer)
@@ -123,7 +124,7 @@ func inlineTypeChecked(fset *token.FileSet, keyword token.Pos, fields *ast.Field
 	return fset.Position(keyword).Line != fset.Position(fields.Closing).Line
 }
 
-func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList, extract extractFunc, formatter format.Formatter, loader *source.Loader) {
+func (p *plugin) handleFields(pass *analysis.Pass, fields *ast.FieldList, extract extractFunc, formatter format.Formatter, loader *source.Loader) {
 	if fields == nil {
 		return
 	}
@@ -155,7 +156,7 @@ func (p *PluginLineWrap) handleFields(pass *analysis.Pass, fields *ast.FieldList
 // at once, which the extractor renders and rewrites together.
 type extractFunc = func(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *signature.Signature
 
-func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *signature.Signature, formatter format.Formatter, loader *source.Loader) {
+func (p *plugin) checkAndReport(pass *analysis.Pass, sig *signature.Signature, formatter format.Formatter, loader *source.Loader) {
 	if sig == nil {
 		return
 	}
@@ -165,7 +166,7 @@ func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *signature.Sign
 	}
 }
 
-func (p *PluginLineWrap) report(pass *analysis.Pass, sig *signature.Signature, newText string) {
+func (p *plugin) report(pass *analysis.Pass, sig *signature.Signature, newText string) {
 	pass.Report(analysis.Diagnostic{
 		Pos:     sig.DiagPos,
 		End:     sig.DiagPos,

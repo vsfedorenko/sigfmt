@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestVisualLength(t *testing.T) {
+func TestWidth(t *testing.T) {
 	tests := []struct {
 		name     string
 		input    string
