@@ -75,6 +75,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opening its body ran one or two columns past it, so those lines were never
   fixed (19 functions in golang.org/x/tools at a limit of 100). The brace
   now counts; a one-line body after it still does not.
+- **One-line signatures with a single parameter field are wrapped.** A
+  signature on one line past the limit was taken for the vertical layout
+  when its params were one field (`(pattern, query string)`, `(r *Reader)`),
+  so it was never reported (52 files in golang.org/x/tools at a limit of 80,
+  11 at 100). It is now wrapped after its `(`, unless that `(` is itself
+  past the limit.
 - **Fixes no longer push a line past `max-line-len` because of the code
   around the signature.** Widths were measured from the line's indentation
   to the end of the signature, so the code before a function literal
