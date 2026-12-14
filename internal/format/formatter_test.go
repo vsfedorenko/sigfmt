@@ -350,6 +350,17 @@ func TestFormatters(t *testing.T) {
 			src: "package p\n\nfunc F(alpha int, beta string) int { return alpha }\n",
 		},
 		{
+			name: "line/a body's brace past the limit is not left alone",
+			kind: funcDecl, cfg: settings(35),
+			src:  "package p\n\nfunc F(alpha int, beta string) int {\n\treturn alpha\n}\n",
+			want: "func F(alpha int,\n\tbeta string) int",
+		},
+		{
+			name: "line/a one-liner fitting up to its brace is left alone",
+			kind: funcDecl, cfg: settings(35),
+			src: "package p\n\nfunc F(alpha int, beta string) int { return alpha }\n",
+		},
+		{
 			name: "line/a tag holding // is measured whole",
 			kind: structField, cfg: settings(60),
 			src: "package p\n\ntype S struct {\n\tH func(\n\t\talpha int,\n\t) error `doc:\"http://example.com/some/long/path\"`\n}\n",

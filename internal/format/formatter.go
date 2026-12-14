@@ -87,7 +87,7 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 // signature fits, otherwise pack it when packing is wanted. packKind is the
 // kind's own packing switch (pack-interface-methods, pack-struct-fields).
 func (b base) format(file *source.File, sig *domain.Signature, packKind bool) string {
-	if b.isOneLine(file, sig) && b.prefixLen(sig)+b.width(sig.OneLineText) <= b.config.MaxLineLen {
+	if b.isOneLine(file, sig) && b.prefixLen(sig)+b.width(sig.OneLineText)+b.braceLen(sig) <= b.config.MaxLineLen {
 		// Already on one line, and the line fits up to the end of the
 		// signature: any overflow is the doing of what follows it (a
 		// struct tag, a one-line body). Splitting the signature would not
@@ -136,6 +136,16 @@ func (b base) typeParamsUnwrapped(fset *token.FileSet, sig *domain.Signature) bo
 // the code after it (a body's ` {`, a struct tag).
 func (b base) fitsOneLine(sig *domain.Signature) bool {
 	return b.prefixLen(sig)+b.width(sig.OneLineText)+b.width(sig.SuffixText) <= b.config.MaxLineLen
+}
+
+// braceLen is the width of a body's ` {` when nothing follows it on the
+// line. That brace cannot leave the signature's line, so it counts as part
+// of the signature; a one-line body after it does not (see format).
+func (b base) braceLen(sig *domain.Signature) int {
+	if sig.SuffixText == " {" {
+		return 2
+	}
+	return 0
 }
 
 // prefixLen is the visual width of the line before the signature.

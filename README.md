@@ -461,7 +461,8 @@ The linter measures the whole line the signature sits on, considering:
 - Code after the signature on its last line: a function body's ` {`, a struct
   tag, the `)` closing a call. A trailing comment does not count. A signature
   already on one line that fits up to its last character is left alone even if
-  a one-line body after it runs past the limit
+  a one-line body after it runs past the limit; a body's ` {` with nothing
+  after it always counts, since it cannot leave the signature's line
 - Receiver length (for methods)
 - Type parameter length (for generics)
 - Return type length
