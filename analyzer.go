@@ -10,7 +10,7 @@ import (
 )
 
 // NewAnalyzer returns an analysis.Analyzer configured with CLI flags for all
-// sigfmt settings. It reuses the same analysis logic (PluginLineWrap.run) as
+// sigfmt settings. It reuses the same analysis logic (plugin.run) as
 // the golangci-lint plugin, so the standalone CLI and the plugin always behave
 // identically.
 //
@@ -56,37 +56,27 @@ func NewAnalyzer() *analysis.Analyzer {
 				ParamGroups:          parseParamGroupsFlag(paramGroupsStr),
 				IgnoreTests:          ignoreTests,
 			}
-			plugin := &PluginLineWrap{settings: settings}
-			return plugin.run(pass)
+			p := &plugin{settings: settings}
+			return p.run(pass)
 		},
 	}
 }
 
 // parseParamGroupsFlag parses a CLI string like
-// "context.Context,error;io.Reader,io.Writer" into [][]string.
-// An empty string produces nil (no groups).
+// "context.Context,error;io.Reader,io.Writer" into [][]string, skipping
+// empty groups and names. An empty string gives nil (no groups).
 func parseParamGroupsFlag(s string) [][]string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return nil
-	}
-
-	var result [][]string
-	for _, group := range strings.Split(s, ";") {
-		group = strings.TrimSpace(group)
-		if group == "" {
-			continue
-		}
+	var groups [][]string
+	for group := range strings.SplitSeq(s, ";") {
 		var types []string
-		for _, t := range strings.Split(group, ",") {
-			t = strings.TrimSpace(t)
-			if t != "" {
+		for t := range strings.SplitSeq(group, ",") {
+			if t = strings.TrimSpace(t); t != "" {
 				types = append(types, t)
 			}
 		}
 		if len(types) > 0 {
-			result = append(result, types)
+			groups = append(groups, types)
 		}
 	}
-	return result
+	return groups
 }

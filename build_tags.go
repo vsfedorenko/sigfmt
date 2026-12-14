@@ -59,7 +59,7 @@ func excluded(ctx *build.Context, expr constraint.Expr) bool {
 	if len(free) > maxFreeTags {
 		return false
 	}
-	for mask := 0; mask < 1<<len(free); mask++ {
+	for mask := range 1 << len(free) {
 		ok := expr.Eval(func(tag string) bool {
 			if i := slices.Index(free, tag); i >= 0 {
 				return mask&(1<<i) != 0

@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   params stay on the first line when they fit there.
 
 ### Changed
+- **Code cleanup toward idiomatic Go.** The plugin type is unexported
+  (`plugin`; `New` already returns `register.LinterPlugin`). Settings use
+  `any`, the `-param-groups` flag is split with `strings.SplitSeq`, the
+  build-tag search ranges over an int, and the source loader drops a lock
+  that a single pass never needs. Every package and exported name has a doc
+  comment. No behaviour changes.
 - **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
   and `golang.org/x/tools` v0.50+ requires Go 1.26, which blocked every
   dependency update since then. `go.mod` now declares `go 1.26.0`.
@@ -76,6 +82,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lines, so the fix was not gofmt-clean. Named types now follow the rule
   inline types already had: a struct or interface type is checked only when
   its fields sit on their own lines. Found by the fuzz test.
+- **A second `-fix` run no longer undoes the first in aligned blocks.** In a
+  `var` block or a composite literal, gofmt pads a name to the longest one
+  around it, and that padding counted against the limit. A signature pushed
+  past the limit only by padding for a line below it was wrapped, gofmt then
+  dropped the padding, and the next run collapsed it again. Padding now
+  counts only as far as the lines above still call for it once the
+  signature spans several lines (none for a composite literal's value). Seen
+  in golang.org/x/tools at a limit of 60.
 - **A one-line body no longer pushes `)` onto a line of its own.** When a
   signature with a one-line body was packed, the body still counted against
   the last params line, so `)` and the results were moved down for room the
