@@ -5,6 +5,7 @@ import (
 	"go/format"
 	"go/parser"
 	"go/token"
+	"sort"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,7 +13,7 @@ import (
 )
 
 // fuzzEdits holds the suggested-fix text edits of one analyzer run, converted
-// to byte offsets, sorted and non-overlapping (analyzer contract).
+// to byte offsets. They do not overlap (analyzer contract).
 type fuzzEdits struct {
 	start, end int
 	text       string
@@ -57,6 +58,9 @@ func fuzzApply(t *testing.T, src string) (string, bool) {
 		t.Fatalf("analyzer.Run on parsable input: %v", err)
 	}
 
+	// Apply from the end, as edits of one diagnostic may sit on both
+	// sides of another's (realign attaches each to its nearest fix).
+	sort.Slice(edits, func(a, b int) bool { return edits[a].start < edits[b].start })
 	out := src
 	for i := len(edits) - 1; i >= 0; i-- {
 		e := edits[i]

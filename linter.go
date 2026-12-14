@@ -77,6 +77,13 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 		// another struct. Named types keep their old rule; an inline one
 		// is checked only when it spans several lines (see inlineTypeChecked).
 		named := map[ast.Expr]bool{}
+		// Diagnostics are held until the file is walked, so the lines
+		// around the fixes can be realigned in one go (see realign).
+		var pending []analysis.Diagnostic
+		report := pass.Report
+		filePass := *pass
+		filePass.Report = func(d analysis.Diagnostic) { pending = append(pending, d) }
+		pass := &filePass
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.FuncDecl:
@@ -103,6 +110,10 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 			}
 			return true
 		})
+		realignPending(loader.Load(f.Pos()), pending)
+		for _, d := range pending {
+			report(d)
+		}
 	}
 	return nil, nil
 }

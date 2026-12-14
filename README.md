@@ -455,6 +455,33 @@ several lines (two or more fields or methods, a tag, or one entry over gofmt's
 line, and gofmt would undo the fix. Smaller literals collapse the gofmt way,
 for example `cfg struct{ A int }`.
 
+#### Neighbouring Lines
+gofmt pads consecutive lines into one column: trailing comments, struct
+field types, the bodies of one-line functions. When a fix spreads one of
+those lines over several, gofmt pads the lines around it less. In a file that
+was gofmt-clean, the fix also takes the old padding off those lines, so the
+file stays gofmt-clean after `golangci-lint run --fix`, which applies fixes
+without running gofmt:
+
+```go
+// Before (gofmt-clean)
+type T struct {
+	Name string                                               // the name
+	Runs func(firstArgument string, secondArgument int) error // the runner
+}
+
+// After --fix (max-line-len 40)
+type T struct {
+	Name string // the name
+	Runs func(firstArgument string,
+		secondArgument int,
+	) error // the runner
+}
+```
+
+Only spacing outside the fixes changes, and only in files gofmt already
+keeps as they are: sigfmt never formats code it did not touch.
+
 #### Width Calculation
 The linter measures the whole line the signature sits on, considering:
 - Tab expansion (`tab-width`, default 8)

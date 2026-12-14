@@ -64,6 +64,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Lines around a fix stay gofmt-clean.** gofmt pads consecutive lines
+  into one column (trailing comments, struct field types, the bodies of
+  one-line functions). When a fix spread one of those lines over several,
+  the lines around it kept the old padding, so a gofmt-clean file was no
+  longer gofmt-clean after `golangci-lint run --fix` (for example
+  `cmd/bisect/main.go` in golang.org/x/tools at a limit of 80). In a
+  gofmt-clean file, the fixes now also lay out that spacing the way gofmt
+  does. The `sigfmt -fix` CLI runs gofmt on fixed files and was not
+  affected.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never
