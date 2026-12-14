@@ -92,6 +92,9 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 				return false
 			case *ast.TypeSpec:
 				named[x.Type] = true
+				if ft, ok := x.Type.(*ast.FuncType); ok {
+					p.checkAndReport(pass, extractor.FuncType(pass.Fset, ft), funcs, loader)
+				}
 			case *ast.InterfaceType:
 				if named[x] || inlineTypeChecked(pass.Fset, x.Interface, x.Methods) {
 					p.handleFields(pass, x.Methods, extractor.Method, methods, loader)
