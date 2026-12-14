@@ -1,11 +1,17 @@
 package sigfmt
 
 import (
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/vsfedorenko/sigfmt/internal/domain"
+	"github.com/vsfedorenko/sigfmt/internal/pkg/source"
 )
 
 // TestOneLineBodySpread pins the raw fix text, before any formatter runs:
@@ -62,4 +68,23 @@ func TestOneLineBodySpread(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, tt.want, string(formatted), tt.name)
 	}
+}
+
+func TestBodyEditGuards(t *testing.T) {
+	src := "package p\n\nfunc f(a int) { g() }\n"
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "p.go", src, parser.ParseComments)
+	require.NoError(t, err)
+	decl := file.Decls[0].(*ast.FuncDecl)
+	sig := &domain.Signature{Start: decl.Type.Func, End: decl.Type.End()}
+
+	_, ok := bodyEdit(fset, file, &source.File{}, sig, nil)
+	assert.False(t, ok, "no body")
+
+	_, ok = bodyEdit(fset, file, &source.File{}, sig, decl.Body)
+	assert.False(t, ok, "unreadable source")
+
+	// A nil signature reports nothing.
+	p := &PluginLineWrap{}
+	p.checkFunc(nil, file, nil, decl.Body, nil, nil)
 }
