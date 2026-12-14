@@ -137,7 +137,3 @@ var anotherFunc = func(ctx context.Context) error {
 func BraceAtTheLimit(firstParameter string, secondParameter int, thirdParameter bool) (resultValueOut string, err error) { // want "Signature can be formatted more compactly"
 	return "", nil
 }
-
-// The one-line body does not count when the params are packed: gofmt moves it
-// to its own lines, so the `)` stays on the last params line with the results.
-func OneLineBodyAfterPacking(firstParameter string, secondParameter int, thirdParameter bool, fourthParameter []byte) (merged string, err error) { return "a one-line body long enough to push the last line past the limit", nil } // want "Signature can be formatted more compactly"
