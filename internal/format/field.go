@@ -17,6 +17,7 @@ func NewStructField(cfg config.Settings, r *render.Renderer) *StructField {
 	return &StructField{newBase(cfg, r)}
 }
 
+// Check implements Formatter.
 func (s *StructField) Check(loader *source.Loader, sig *domain.Signature) string {
 	return s.check(loader, sig, func(file *source.File, sig *domain.Signature) string {
 		return s.format(file, sig, s.config.PackStructFields)

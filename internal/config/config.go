@@ -1,3 +1,5 @@
+// Package config holds sigfmt's settings, their defaults and how they are
+// read from golangci-lint's plugin settings.
 package config
 
 const (
@@ -48,7 +50,7 @@ type Settings struct {
 func New(settings any) Settings {
 	s := defaults()
 
-	m, ok := settings.(map[string]interface{})
+	m, ok := settings.(map[string]any)
 	if !ok {
 		return s
 	}
@@ -75,7 +77,7 @@ func defaults() Settings {
 }
 
 // parsePositiveInt extracts a positive integer from the map, or returns the default.
-func parsePositiveInt(m map[string]interface{}, key string, defaultValue int) int {
+func parsePositiveInt(m map[string]any, key string, defaultValue int) int {
 	if v, ok := m[key].(float64); ok && v > 0 {
 		return int(v)
 	}
@@ -83,7 +85,7 @@ func parsePositiveInt(m map[string]interface{}, key string, defaultValue int) in
 }
 
 // parseBool extracts a boolean from the map, or returns the default.
-func parseBool(m map[string]interface{}, key string, defaultValue bool) bool {
+func parseBool(m map[string]any, key string, defaultValue bool) bool {
 	if v, ok := m[key].(bool); ok {
 		return v
 	}
@@ -92,8 +94,8 @@ func parseBool(m map[string]interface{}, key string, defaultValue bool) bool {
 
 // parseParamGroups extracts parameter groups from the map.
 // Each group is a list of type names that should be kept together.
-func parseParamGroups(m map[string]interface{}, key string) [][]string {
-	groups, ok := m[key].([]interface{})
+func parseParamGroups(m map[string]any, key string) [][]string {
+	groups, ok := m[key].([]any)
 	if !ok {
 		return nil
 	}
@@ -107,9 +109,9 @@ func parseParamGroups(m map[string]interface{}, key string) [][]string {
 	return result
 }
 
-// parseStringSlice converts an interface{} slice to a string slice.
-func parseStringSlice(v interface{}) []string {
-	group, ok := v.([]interface{})
+// parseStringSlice converts an any slice to a string slice.
+func parseStringSlice(v any) []string {
+	group, ok := v.([]any)
 	if !ok {
 		return nil
 	}

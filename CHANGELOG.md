@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   params stay on the first line when they fit there.
 
 ### Changed
+- **Code cleanup toward idiomatic Go.** The plugin type is unexported
+  (`plugin`; `New` already returns `register.LinterPlugin`). Settings use
+  `any`, the `-param-groups` flag is split with `strings.SplitSeq`, the
+  build-tag search ranges over an int, and the source loader drops a lock
+  that a single pass never needs. Every package and exported name has a doc
+  comment. No behaviour changes.
 - **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
   and `golang.org/x/tools` v0.50+ requires Go 1.26, which blocked every
   dependency update since then. `go.mod` now declares `go 1.26.0`.
