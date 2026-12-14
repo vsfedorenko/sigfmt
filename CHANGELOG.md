@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Named func types are formatted.** A type declared as a func type
+  (`type ParseFunc func(...) (Elem, error)`) was never checked, however long.
+  It is now formatted like a function: collapsed when it fits, packed when it
+  does not, and kept when its params are one per line. The name and type
+  params before `func` stay as written (3 types in golang.org/x/tools and
+  golang.org/x/net at a limit of 80).
 - **Struct and interface types written inline are checked.** Only named
   types (`type S struct { ... }`) used to be checked, so a func field in a
   table-test struct, a `var x interface { ... }` or a struct nested in

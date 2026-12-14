@@ -55,6 +55,17 @@ func (e *Extractor) StructField(fset *token.FileSet, names []*ast.Ident, ft *ast
 	return e.signature(fset, names[0].Pos(), field.RenderNames(names)+" func", ft)
 }
 
+// FuncType extracts a named func type (`type Handler func(...)`). The
+// signature starts at its `func` keyword: the name and any type params
+// before it stay as written and count as the line's prefix. It returns nil
+// when the keyword has no position.
+func (e *Extractor) FuncType(fset *token.FileSet, ft *ast.FuncType) *domain.Signature {
+	if !ft.Func.IsValid() || ft.Params == nil {
+		return nil
+	}
+	return e.signature(fset, ft.Func, "func", ft)
+}
+
 // signature builds the Signature spanning start to the end of the params
 // or results. It returns nil when a position is missing.
 func (e *Extractor) signature(fset *token.FileSet, start token.Pos, head string, ft *ast.FuncType) *domain.Signature {
