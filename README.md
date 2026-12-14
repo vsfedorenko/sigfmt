@@ -59,6 +59,8 @@ The linter analyzes:
 - **Anonymous functions / Literals** (`var f = func(...)`)
 - **Methods in interfaces** (`type I interface { Method(...) }`)
 - **Struct fields with function type** (`type S struct { Callback func(...) }`)
+- **Named func types** (`type Handler func(...)`), formatted like functions;
+  the name and any type params before `func` stay as written
 - **Struct and interface types written inline**: a table-test struct
   (`tests := []struct { run func(...) }`), a `var x interface { ... }`, a
   struct nested in another struct. One inside a signature is formatted

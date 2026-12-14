@@ -89,6 +89,10 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 				// would overlap. Bodies are siblings of the FuncType and
 				// are still visited.
 				return false
+			case *ast.TypeSpec:
+				if ft, ok := x.Type.(*ast.FuncType); ok {
+					p.checkAndReport(pass, extractor.FuncType(pass.Fset, ft), funcs, loader)
+				}
 			case *ast.InterfaceType:
 				if typeChecked(pass.Fset, x.Interface, x.Methods) {
 					p.handleFields(pass, x.Methods, extractor.Method, methods, loader)
