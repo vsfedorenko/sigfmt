@@ -80,9 +80,9 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.FuncDecl:
-				p.checkAndReport(pass, extractor.FuncDecl(pass.Fset, x), funcs, loader)
+				p.checkFunc(pass, f, extractor.FuncDecl(pass.Fset, x), x.Body, funcs, loader)
 			case *ast.FuncLit:
-				p.checkAndReport(pass, extractor.FuncLit(pass.Fset, x), funcs, loader)
+				p.checkFunc(pass, f, extractor.FuncLit(pass.Fset, x), x.Body, funcs, loader)
 			case *ast.FuncType:
 				// A signature is rewritten as a whole, so a struct or
 				// interface inside it (a parameter, a result, a type
@@ -163,18 +163,39 @@ func (p *PluginLineWrap) checkAndReport(pass *analysis.Pass, sig *domain.Signatu
 	}
 }
 
+// checkFunc checks a function declaration or literal. When the fix spreads
+// the signature over several lines, a one-line body after it is spread
+// too, as gofmt would: gofmt keeps a body on one line only after a
+// one-line signature.
+func (p *PluginLineWrap) checkFunc(pass *analysis.Pass, file *ast.File, sig *domain.Signature, body *ast.BlockStmt, formatter format.Formatter, loader *source.Loader) {
+	if sig == nil {
+		return
+	}
+	newText := formatter.Check(loader, sig)
+	if newText == "" {
+		return
+	}
+	edits := []analysis.TextEdit{{Pos: sig.Start, End: sig.End, NewText: []byte(newText)}}
+	if strings.Contains(newText, "\n") {
+		if edit, ok := bodyEdit(pass.Fset, file, loader.Load(sig.Start), sig, body); ok {
+			edits = append(edits, edit)
+		}
+	}
+	p.reportEdits(pass, sig, edits)
+}
+
 func (p *PluginLineWrap) report(pass *analysis.Pass, sig *domain.Signature, newText string) {
+	p.reportEdits(pass, sig, []analysis.TextEdit{{Pos: sig.Start, End: sig.End, NewText: []byte(newText)}})
+}
+
+func (p *PluginLineWrap) reportEdits(pass *analysis.Pass, sig *domain.Signature, edits []analysis.TextEdit) {
 	pass.Report(analysis.Diagnostic{
 		Pos:     sig.DiagPos,
 		End:     sig.DiagPos,
 		Message: format.DiagnosticMessage,
 		SuggestedFixes: []analysis.SuggestedFix{{
-			Message: format.FixMessage,
-			TextEdits: []analysis.TextEdit{{
-				Pos:     sig.Start,
-				End:     sig.End,
-				NewText: []byte(newText),
-			}},
+			Message:   format.FixMessage,
+			TextEdits: edits,
 		}},
 	})
 }

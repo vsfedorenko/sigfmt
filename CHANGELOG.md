@@ -64,6 +64,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **A wrapped function's one-line body is spread too.** Wrapping
+  `func f(a, b int) error { return nil }` left `{ return nil }` on the last
+  line, which gofmt rewrites, so the fix alone did not leave the file
+  gofmt-clean (the CLI formats after fixing, golangci-lint's `--fix` may
+  not). The fix now puts each statement on its own line and `}` on the
+  next, as gofmt does. A one-line body also no longer counts when deciding
+  whether a signature spread over several lines can collapse, so a second
+  run does not undo the first. Found by the fuzz test, which now also runs
+  every payload as gofmt lays it out and at limits of 60 and 40.
 - **A one-line body no longer pushes `)` onto a line of its own.** When a
   signature with a one-line body was packed, the body still counted against
   the last params line, so `)` and the results were moved down for room the

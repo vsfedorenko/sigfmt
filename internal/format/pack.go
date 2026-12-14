@@ -87,8 +87,8 @@ func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, base
 // several, so only the brace counts. Anything else, such as a struct tag,
 // stays whole.
 func lineRest(sig *domain.Signature) string {
-	if strings.HasPrefix(sig.SuffixText, " {") {
-		return " {"
+	if i := strings.IndexByte(sig.SuffixText, '{'); i >= 0 && strings.TrimSpace(sig.SuffixText[:i]) == "" {
+		return sig.SuffixText[:i+1]
 	}
 	return sig.SuffixText
 }

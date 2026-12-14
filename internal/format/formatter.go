@@ -133,9 +133,12 @@ func (b base) typeParamsUnwrapped(fset *token.FileSet, sig *domain.Signature) bo
 
 // fitsOneLine reports whether the whole line fits the limit with the
 // signature on it in one-line form: the code before it, the signature and
-// the code after it (a body's ` {`, a struct tag).
+// the code after it (a body's ` {`, a struct tag). A one-line body after a
+// signature that spans several lines does not count: gofmt spreads it, and
+// so does the fix when the signature stays on several lines, so counting it
+// would wrap a signature that fits once the body has moved.
 func (b base) fitsOneLine(sig *domain.Signature) bool {
-	return b.prefixLen(sig)+b.width(sig.OneLineText)+b.width(sig.SuffixText) <= b.config.MaxLineLen
+	return b.prefixLen(sig)+b.width(sig.OneLineText)+b.width(lineRest(sig)) <= b.config.MaxLineLen
 }
 
 // braceLen is the width of a body's ` {` when nothing follows it on the

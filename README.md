@@ -465,6 +465,10 @@ The linter measures the whole line the signature sits on, considering:
   already on one line that fits up to its last character is left alone even if
   a one-line body after it runs past the limit; a body's ` {` with nothing
   after it always counts, since it cannot leave the signature's line
+- When a fix wraps a function whose body sits on the signature's line, the
+  body is spread over lines in the same fix, one statement per line, as gofmt
+  would, so the fix alone leaves the function as gofmt lays it out. A body
+  holding a comment or a label is left for gofmt
 - Receiver length (for methods)
 - Type parameter length (for generics)
 - Return type length

@@ -23,11 +23,11 @@ type fuzzEdits struct {
 // glitch_corpus_test.go but tolerates unparsable input (fuzz payloads can be
 // arbitrary bytes): a parse failure means "nothing to format", not a test
 // error — the invariants below only start once the payload parses.
-func fuzzApply(t *testing.T, src string) (string, bool) {
+func fuzzApply(t *testing.T, src string, args ...string) (string, bool) {
 	t.Helper()
 
 	analyzer := NewAnalyzer()
-	require.NoError(t, analyzer.Flags.Parse(nil), "parse flags")
+	require.NoError(t, analyzer.Flags.Parse(args), "parse flags")
 
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "fuzz.go", src, parser.ParseComments)
@@ -81,7 +81,31 @@ func TestFuzzFixInvariants(t *testing.T) {
 func assertFixInvariants(t *testing.T, src string) {
 	t.Helper()
 
-	fixed, ok := fuzzApply(t, src)
+	inputs := []string{src}
+	// Most payloads are not gofmt-clean, so (2) would rarely apply. Real
+	// code is, so each payload also runs as gofmt lays it out.
+	if formatted, err := format.Source([]byte(src)); err == nil && string(formatted) != src {
+		inputs = append(inputs, string(formatted))
+	}
+	for _, in := range inputs {
+		for _, args := range fuzzSettings {
+			assertFixInvariantsWith(t, in, args...)
+		}
+	}
+}
+
+// fuzzSettings are the flag sets every payload runs with: the defaults,
+// and limits low enough that most signatures in a payload get wrapped.
+var fuzzSettings = [][]string{
+	nil,
+	{"-max-line-len=60"},
+	{"-max-line-len=40", "-pack-interface-methods"},
+}
+
+func assertFixInvariantsWith(t *testing.T, src string, args ...string) {
+	t.Helper()
+
+	fixed, ok := fuzzApply(t, src, args...)
 	if !ok {
 		t.Skip("payload does not parse")
 	}
@@ -89,7 +113,7 @@ func assertFixInvariants(t *testing.T, src string) {
 	// (1) the fixed output parses
 	fset := token.NewFileSet()
 	_, err := parser.ParseFile(fset, "fixed.go", fixed, parser.ParseComments)
-	require.NoError(t, err, "fixed output does not parse:\n--- fixed ---\n%s", fixed)
+	require.NoError(t, err, "fixed output does not parse (%v):\n--- fixed ---\n%s", args, fixed)
 
 	// (2) gofmt preservation: IF the input was a gofmt fixed point, the
 	// output must stay one. sigfmt formats signatures, not files — making
@@ -99,13 +123,13 @@ func assertFixInvariants(t *testing.T, src string) {
 	// point, and sigfmt correctly leaves it alone.)
 	if in, err := format.Source([]byte(src)); err == nil && string(in) == src {
 		formatted, err := format.Source([]byte(fixed))
-		require.NoError(t, err, "gofmt rejects fixed output:\n--- fixed ---\n%s", fixed)
-		require.Equal(t, fixed, string(formatted), "gofmt-clean input became unformatted:\n--- fixed ---\n%s", fixed)
+		require.NoError(t, err, "gofmt rejects fixed output (%v):\n--- fixed ---\n%s", args, fixed)
+		require.Equal(t, fixed, string(formatted), "gofmt-clean input became unformatted (%v):\n--- fixed ---\n%s", args, fixed)
 	}
 
 	// (3) idempotence: second pass proposes nothing
-	second, _ := fuzzApply(t, fixed)
-	require.Equal(t, fixed, second, "second pass is not a no-op")
+	second, _ := fuzzApply(t, fixed, args...)
+	require.Equal(t, fixed, second, "second pass is not a no-op (%v)", args)
 }
 
 // fuzzSeeds returns the seed corpus: the glitch corpus entries, so replayed

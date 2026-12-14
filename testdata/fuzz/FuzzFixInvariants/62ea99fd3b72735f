@@ -1,0 +1,2 @@
+go test fuzz v1
+string("package A\nfunc A(A00[0]map[A][]func(A)(ma,[A00]A0000000000)){}")
