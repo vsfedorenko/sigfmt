@@ -97,6 +97,12 @@ func (b base) format(file *source.File, sig *domain.Signature, packKind bool) st
 	if b.fitsOneLine(sig) {
 		return sig.OneLineText
 	}
+	if b.isOneLine(file, sig) && !b.paramsOpenFits(file, sig) && !b.typeParamsUnwrapped(file.Fset(), sig) {
+		// The params' `(` is itself past the limit (a func literal deep in
+		// a call): packing breaks lines only after it, so the first line
+		// would stay too long. Only wrapping the type params moves it.
+		return ""
+	}
 	if len(b.config.ParamGroups) > 0 || packKind ||
 		!b.paramsVertical(file, sig) ||
 		b.typeParamsUnwrapped(file.Fset(), sig) ||
@@ -158,17 +164,13 @@ func (b base) isOneLine(file *source.File, sig *domain.Signature) bool {
 	return fset.Position(sig.Start).Line == fset.Position(sig.End).Line
 }
 
-// paramsOnSeparateLines reports whether every parameter starts on its own
-// line (one per line). A mixed layout is reformatted.
 // paramsVertical reports whether the source keeps its params in gofmt's
 // vertical layout, which format leaves alone: one field per line. A
 // signature still on one line is not in that layout even with a single
-// field, so when it runs past the limit it is wrapped like any other, as
-// long as the params' `(` itself is within the limit: wrapping after a `(`
-// already past it (a func literal deep in a call) would not shorten the line.
+// field, so when it runs past the limit it is wrapped like any other.
 func (b base) paramsVertical(file *source.File, sig *domain.Signature) bool {
 	params := sig.FuncType.Params.List
-	if len(params) > 0 && b.isOneLine(file, sig) && b.paramsOpenFits(file, sig) {
+	if len(params) > 0 && b.isOneLine(file, sig) {
 		return false
 	}
 	return paramsOnSeparateLines(file.Fset(), params)
@@ -181,6 +183,8 @@ func (b base) paramsOpenFits(file *source.File, sig *domain.Signature) bool {
 	return ok && b.prefixLen(sig)+b.width(head) <= b.config.MaxLineLen
 }
 
+// paramsOnSeparateLines reports whether every parameter starts on its own
+// line (one per line). A mixed layout is reformatted.
 func paramsOnSeparateLines(fset *token.FileSet, params []*ast.Field) bool {
 	if len(params) <= 1 {
 		return true

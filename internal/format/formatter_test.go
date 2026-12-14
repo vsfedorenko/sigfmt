@@ -200,6 +200,11 @@ func TestFormatters(t *testing.T) {
 			src: "package p\n\nfunc Load(\n\tpath string,\n\tmode int,\n) (\n\tconfig map[string]string, warnings []string,\n\terr error,\n) {\n\tpanic(0)\n}\n",
 		},
 		{
+			name: "func/a literal with several params whose ( is past the limit is left alone",
+			kind: funcLit, cfg: settings(40),
+			src: "package p\n\nvar x = someCall(alpha, beta, gamma, func(w Writer, r Reader) { work(w, r) })\n",
+		},
+		{
 			name: "func/a one-line body does not count against the results",
 			kind: funcLit, cfg: settings(60),
 			src:  "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",

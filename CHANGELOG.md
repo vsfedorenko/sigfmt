@@ -64,6 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **A func literal whose `(` is already past the limit is left alone.**
+  Packing breaks lines only after the params' `(`, so a literal deep in a
+  call was split without bringing its first line within the limit (one new
+  over-limit line in golang.org/x/net at 100). Such a signature is now left
+  as it is, unless wrapping its type params moves the `(`.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never
