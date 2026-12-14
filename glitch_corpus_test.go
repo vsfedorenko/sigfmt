@@ -50,6 +50,10 @@ var glitchCorpus = []string{
 	// Type params too long for the first line, with and without params
 	// (type-param wrapping path).
 	"package g\n\nfunc Wrap[FirstKeyTypeParameter comparable, SecondValueTypeParameter any, ThirdAccumulatorTypeParameterName ~int | ~int64](a FirstKeyTypeParameter, b SecondValueTypeParameter) {\n}\n\nfunc WrapNoParams[FirstKeyTypeParameter comparable, SecondValueTypeParameter any, ThirdAccumulatorTypeParameterName ~int]() (int, error) {\n\treturn 0, nil\n}\n",
+
+	// Results too long even after a `)` on its own line, on a func and an
+	// interface method (result-wrapping path).
+	"package g\n\nfunc Load(path string, mode int) (configurationByName map[string]string, warningsSeenWhileLoading []string, loadedFromPathOnDisk string, err error) {\n\tpanic(0)\n}\n\ntype Fetcher interface {\n\tFetch(key string) (valueBytesByName map[string][]byte, revisionNumber int64, servedFromCache bool, servedByNode string, err error)\n}\n",
 }
 
 // applyAllFixes runs the public analyzer over source and returns the

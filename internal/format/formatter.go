@@ -99,10 +99,24 @@ func (b base) format(file *source.File, sig *domain.Signature, packKind bool) st
 	}
 	if len(b.config.ParamGroups) > 0 || packKind ||
 		!paramsOnSeparateLines(file.Fset(), sig.FuncType.Params.List) ||
-		b.typeParamsUnwrapped(file.Fset(), sig) {
+		b.typeParamsUnwrapped(file.Fset(), sig) ||
+		b.resultsUnwrapped(file, sig) {
 		return b.packer.pack(file, sig)
 	}
 	return ""
+}
+
+// resultsUnwrapped reports whether the results run past the limit on
+// their line and are not wrapped yet: they cannot fit even after a `)` on
+// a line of its own, and the source has them on the line of their `(`.
+// Only wrapping them fixes that, whatever the layout of the params.
+func (b base) resultsUnwrapped(file *source.File, sig *domain.Signature) bool {
+	fset := file.Fset()
+	if !b.packer.resultsOverflow(fset, sig, file.Indent(sig.Start)) {
+		return false
+	}
+	res := sig.FuncType.Results
+	return fset.Position(res.Opening).Line == fset.Position(fieldStart(res.List[0])).Line
 }
 
 // typeParamsUnwrapped reports whether the type params run past the limit

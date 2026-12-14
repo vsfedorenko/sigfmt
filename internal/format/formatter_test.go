@@ -183,6 +183,46 @@ func TestFormatters(t *testing.T) {
 			src: "package p\n\nfunc Map[\n\tKey comparable, Value any, Result any,\n](\n\tm map[Key]Value,\n\tn int,\n) Result {\n\tpanic(0)\n}\n",
 		},
 		{
+			name: "func/results over the limit are wrapped",
+			kind: funcDecl, cfg: settings(50),
+			src:  "package p\n\nfunc Load(path string) (config map[string]string, warnings []string, err error) {\n\tpanic(0)\n}\n",
+			want: "func Load(path string) (\n\tconfig map[string]string,\n\twarnings []string, err error,\n)",
+		},
+		{
+			name: "func/results are wrapped even with one param per line",
+			kind: funcDecl, cfg: settings(50),
+			src:  "package p\n\nfunc Load(\n\tpath string,\n\tmode int,\n) (config map[string]string, warnings []string, err error) {\n\tpanic(0)\n}\n",
+			want: "func Load(path string, mode int) (\n\tconfig map[string]string,\n\twarnings []string, err error,\n)",
+		},
+		{
+			name: "func/results already wrapped are left alone",
+			kind: funcDecl, cfg: settings(50),
+			src: "package p\n\nfunc Load(\n\tpath string,\n\tmode int,\n) (\n\tconfig map[string]string, warnings []string,\n\terr error,\n) {\n\tpanic(0)\n}\n",
+		},
+		{
+			name: "func/a one-line body does not count against the results",
+			kind: funcLit, cfg: settings(60),
+			src: "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",
+		},
+		{
+			name: "func/generic with no params and wrapped results",
+			kind: funcDecl, cfg: settings(40),
+			src:  "package p\n\nfunc New[Key comparable, Value any]() (keyValue Key, storedValue Value, err error) {\n\tpanic(0)\n}\n",
+			want: "func New[Key comparable, Value any]() (\n\tkeyValue Key, storedValue Value,\n\terr error,\n)",
+		},
+		{
+			name: "func/generic with no params and no results",
+			kind: funcDecl, cfg: settings(36),
+			src:  "package p\n\nfunc Run[Key comparable, Value any]() {\n}\n",
+			want: "func Run[\n\tKey comparable, Value any,\n]()",
+		},
+		{
+			name: "interface/results over the limit are wrapped",
+			kind: interfaceMethod, cfg: settings(50),
+			src:  "package p\n\ntype I interface {\n\tFetch(key string) (value []byte, revision int64, err error)\n}\n",
+			want: "Fetch(key string) (\n\t\tvalue []byte, revision int64,\n\t\terr error,\n\t)",
+		},
+		{
 			name: "func/literal is packed as func(",
 			kind: funcLit, cfg: settings(60),
 			src:  "package p\n\nfunc F() {\n\t_ = func(alpha int, beta string,\n\t\tgamma float64, delta []byte) error {\n\t\treturn nil\n\t}\n}\n",

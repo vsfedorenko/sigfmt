@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wrapped gofmt-style (`[` ends the line, the type parameters are packed on
   indented lines, `]` sits before the parameters). Type parameters that fit
   stay on the first line, as before.
+- **Long result lists are wrapped.** Results in parentheses that did not fit
+  even after a `)` on its own line used to stay on one line, so the fixed
+  signature still ran past the limit and the params were split for nothing.
+  They are now wrapped the same way as long type parameters (`(` ends the
+  line, the results are packed on indented lines, `)` closes them), and the
+  params stay on the first line when they fit there.
 
 ### Changed
 - **Minimum Go is now 1.26.** Go 1.25 left upstream support in August 2026,
