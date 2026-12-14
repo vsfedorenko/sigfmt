@@ -60,6 +60,16 @@ func (r *Renderer) Node(fset *token.FileSet, n ast.Node) string {
 	if err := printer.Fprint(&buf, fset, n); err != nil {
 		return ""
 	}
+	if strings.Contains(buf.String(), "\n") {
+		// The printer keeps the source's line breaks, and how it spaces a
+		// binary expression depends on them: `A[0%\n\t0]` would join to
+		// `A[0% 0]`, where gofmt writes `A[0%0]` on one line. Printed
+		// without positions it lays the node out as if written on one
+		// line; only struct and interface types stay multi-line.
+		// The first print succeeded, so this one cannot fail.
+		buf.Reset()
+		_ = printer.Fprint(&buf, token.NewFileSet(), n)
+	}
 
 	return normalizeSpacing(buf.String())
 }

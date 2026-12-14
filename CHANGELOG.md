@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **A type split over lines joins the way gofmt writes it.** A parameter or
+  receiver type with an expression broken over two lines, such as
+  `A[0%\n\t0]`, was joined with a space where the line break was
+  (`A[0% 0]`). gofmt spaces an expression by how deep it sits and writes
+  `A[0%0]` on one line, so the fix was not gofmt-clean. Such types are now
+  printed as if written on one line. Found by the fuzzer.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never

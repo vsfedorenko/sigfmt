@@ -2,10 +2,12 @@ package render
 
 import (
 	"go/ast"
+	"go/parser"
 	"go/token"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNode(t *testing.T) {
@@ -125,4 +127,23 @@ func TestResults(t *testing.T) {
 			assert.Equal(t, tt.expected, r.Results(fset, tt.results))
 		})
 	}
+}
+
+// TestNodeSplitExpression pins how a type split over lines is joined: as
+// gofmt writes it on one line, not with a space where the line break was
+// (gofmt spaces a binary expression by its depth, which the break changes).
+func TestNodeSplitExpression(t *testing.T) {
+	src := "package p\n\n" +
+		"func (A[0%\n\t0]) M(a [3 *\n\t4]int, b interface {\n\tM()\n\tN(x int,\n\t\ty string)\n}, c interface {\n\t~int |\n\t\t~string\n})\n"
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "p.go", src, 0)
+	require.NoError(t, err)
+	fn := f.Decls[0].(*ast.FuncDecl)
+	r := New(8)
+
+	assert.Equal(t, "A[0%0]", r.Node(fset, fn.Recv.List[0].Type))
+	params := fn.Type.Params.List
+	assert.Equal(t, "[3 * 4]int", r.Node(fset, params[0].Type))
+	assert.Equal(t, "interface{ M(); N(x int, y string) }", r.Node(fset, params[1].Type))
+	assert.Equal(t, "interface{ ~int | ~string }", r.Node(fset, params[2].Type))
 }
