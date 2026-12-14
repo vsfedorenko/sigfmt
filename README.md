@@ -61,9 +61,11 @@ The linter analyzes:
 - **Struct fields with function type** (`type S struct { Callback func(...) }`)
 - **Struct and interface types written inline**: a table-test struct
   (`tests := []struct { run func(...) }`), a `var x interface { ... }`, a
-  struct nested in another struct. A type written on one line
-  (`struct{ F func() }`) is left as is, and one inside a signature is
-  formatted together with that signature
+  struct nested in another struct. One inside a signature is formatted
+  together with that signature
+- A struct or interface type written on one line (`struct{ F func() }`,
+  named or not) is left as is: gofmt keeps that form only for a short single
+  field, and wrapping the field would make it spread the whole type
 - **Generics (Go 1.18+)**: Correct handling of type parameters `[T any]`.
   Type parameters too long for the first line are wrapped onto their own
   lines

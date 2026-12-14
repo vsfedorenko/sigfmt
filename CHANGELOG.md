@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **A named type written on one line is left as is.** A field of
+  `type T struct{ F func(a, b int) error }` past the limit was wrapped
+  inside the braces, and gofmt then spread the whole type over several
+  lines, so the fix was not gofmt-clean. Named types now follow the rule
+  inline types already had: a struct or interface type is checked only when
+  its fields sit on their own lines. Found by the fuzz test.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never

@@ -74,9 +74,8 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 		}
 		// Struct and interface types are checked wherever they appear:
 		// named, in a var declaration, a composite literal, a field of
-		// another struct. Named types keep their old rule; an inline one
-		// is checked only when it spans several lines (see inlineTypeChecked).
-		named := map[ast.Expr]bool{}
+		// another struct, as long as they span several lines (see
+		// typeChecked).
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.FuncDecl:
@@ -90,14 +89,12 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 				// would overlap. Bodies are siblings of the FuncType and
 				// are still visited.
 				return false
-			case *ast.TypeSpec:
-				named[x.Type] = true
 			case *ast.InterfaceType:
-				if named[x] || inlineTypeChecked(pass.Fset, x.Interface, x.Methods) {
+				if typeChecked(pass.Fset, x.Interface, x.Methods) {
 					p.handleFields(pass, x.Methods, extractor.Method, methods, loader)
 				}
 			case *ast.StructType:
-				if named[x] || inlineTypeChecked(pass.Fset, x.Struct, x.Fields) {
+				if typeChecked(pass.Fset, x.Struct, x.Fields) {
 					p.handleFields(pass, x.Fields, extractor.StructField, fields, loader)
 				}
 			}
@@ -109,12 +106,13 @@ func (p *PluginLineWrap) run(pass *analysis.Pass) (any, error) {
 
 const testFileSuffix = "_test.go"
 
-// inlineTypeChecked reports whether an unnamed struct or interface type is
-// checked: only when its fields sit on their own lines. A one-line
-// `struct{ F func(a int) }` is what gofmt keeps for a single short field;
-// wrapping a field inside it would make gofmt spread the type over several
-// lines, a larger change than the fix shows.
-func inlineTypeChecked(fset *token.FileSet, keyword token.Pos, fields *ast.FieldList) bool {
+// typeChecked reports whether a struct or interface type is checked: only
+// when its fields sit on their own lines. A one-line
+// `struct{ F func(a int) }` is what gofmt keeps for a single short field,
+// named or not; wrapping a field inside it would make gofmt spread the type
+// over several lines, a larger change than the fix shows, and the fix would
+// not be gofmt-clean.
+func typeChecked(fset *token.FileSet, keyword token.Pos, fields *ast.FieldList) bool {
 	if fields == nil || !fields.Closing.IsValid() {
 		return false
 	}

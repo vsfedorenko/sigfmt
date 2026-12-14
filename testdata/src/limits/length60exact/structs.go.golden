@@ -13,3 +13,10 @@ type SOver struct {
 	FnOver func(xxxxxxxxxxxxxxxxxxxxx int,
 		second string) // want "Signature can be formatted more compactly"
 }
+
+// A struct or interface written on one line stays as it is, even past the
+// limit: wrapping its field would make gofmt spread the whole type over
+// several lines, so the fix would not be gofmt-clean.
+type OneLineNamedStructWithAVeryLongTypeName struct{ F func(a, b int) error }
+
+type OneLineNamedInterfaceWithAVeryLongName interface{ M(a, b int) error }

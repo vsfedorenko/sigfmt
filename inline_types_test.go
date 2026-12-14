@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestInlineTypeChecked(t *testing.T) {
+func TestTypeChecked(t *testing.T) {
 	src := "package p\n\nvar a struct{ F func() }\n\nvar b struct {\n\tF func()\n}\n"
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "p.go", src, 0)
@@ -25,8 +25,8 @@ func TestInlineTypeChecked(t *testing.T) {
 	})
 	require.Len(t, structs, 2)
 
-	assert.False(t, inlineTypeChecked(fset, structs[0].Struct, structs[0].Fields), "one-line type")
-	assert.True(t, inlineTypeChecked(fset, structs[1].Struct, structs[1].Fields), "multi-line type")
-	assert.False(t, inlineTypeChecked(fset, structs[1].Struct, nil), "no field list")
-	assert.False(t, inlineTypeChecked(fset, structs[1].Struct, &ast.FieldList{}), "no closing brace")
+	assert.False(t, typeChecked(fset, structs[0].Struct, structs[0].Fields), "one-line type")
+	assert.True(t, typeChecked(fset, structs[1].Struct, structs[1].Fields), "multi-line type")
+	assert.False(t, typeChecked(fset, structs[1].Struct, nil), "no field list")
+	assert.False(t, typeChecked(fset, structs[1].Struct, &ast.FieldList{}), "no closing brace")
 }
