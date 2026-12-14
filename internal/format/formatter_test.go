@@ -209,7 +209,7 @@ func TestFormatters(t *testing.T) {
 			name: "func/a one-line body does not count against the results",
 			kind: funcLit, cfg: settings(60),
 			src:  "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",
-			want: "func(\n\tpath string,\n) (config map[string]string, err error)",
+			want: "func(\n\tpath string) (config map[string]string, err error)",
 		},
 		{
 			name: "func/one param field on one line past the limit is wrapped",
