@@ -131,3 +131,9 @@ var myFunc = func(
 var anotherFunc = func(ctx context.Context) error {
 	return nil
 }
+
+// The signature itself fits the limit exactly, but the body's ` {` cannot
+// leave its line and runs two columns past it: the signature is packed.
+func BraceAtTheLimit(firstParameter string, secondParameter int, thirdParameter bool) (resultValueOut string, err error) { // want "Signature can be formatted more compactly"
+	return "", nil
+}
