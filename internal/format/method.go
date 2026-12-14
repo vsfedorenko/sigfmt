@@ -17,6 +17,7 @@ func NewInterfaceMethod(cfg config.Settings, r *render.Renderer) *InterfaceMetho
 	return &InterfaceMethod{newBase(cfg, r)}
 }
 
+// Check implements Formatter.
 func (m *InterfaceMethod) Check(loader *source.Loader, sig *domain.Signature) string {
 	return m.check(loader, sig, func(file *source.File, sig *domain.Signature) string {
 		return m.format(file, sig, m.config.PackInterfaceMethods)

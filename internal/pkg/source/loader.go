@@ -1,9 +1,6 @@
 package source
 
-import (
-	"go/token"
-	"sync"
-)
+import "go/token"
 
 // File is a parsed file's identity: its token file, its raw content, and
 // whether the content could be loaded at all. The analyzer walk loads a
@@ -59,12 +56,11 @@ func (f *File) Range(start, end token.Pos) (string, bool) {
 // filename: one analyzer pass touches the same file's bytes many times
 // (indent lookups in strategies, the no-op guard, the comment guard), and
 // re-reading from disk each time dominated the analyzer's profile (50% of
-// CPU in syscalls, 78% of allocated bytes). The zero Loader reads from
-// disk directly; NewLoader wires it over an analysis.Pass.ReadFile.
+// CPU in syscalls, 78% of allocated bytes). A Loader serves one pass, which
+// runs on one goroutine, so it takes no lock. Build one with NewLoader.
 type Loader struct {
 	readFile func(filename string) ([]byte, error)
 	fset     *token.FileSet
-	mu       sync.Mutex
 	files    map[string]*File
 }
 
@@ -83,9 +79,6 @@ func (l *Loader) Load(pos token.Pos) *File {
 		return &File{}
 	}
 	name := tf.Name()
-
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	if cached, hit := l.files[name]; hit {
 		return cached
 	}

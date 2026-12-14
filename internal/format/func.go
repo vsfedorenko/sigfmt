@@ -17,6 +17,7 @@ func NewFunc(cfg config.Settings, r *render.Renderer) *Func {
 	return &Func{newBase(cfg, r)}
 }
 
+// Check implements Formatter.
 func (f *Func) Check(loader *source.Loader, sig *domain.Signature) string {
 	return f.check(loader, sig, func(file *source.File, sig *domain.Signature) string {
 		return f.format(file, sig, false)

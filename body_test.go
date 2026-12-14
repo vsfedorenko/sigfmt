@@ -85,6 +85,6 @@ func TestBodyEditGuards(t *testing.T) {
 	assert.False(t, ok, "unreadable source")
 
 	// A nil signature reports nothing.
-	p := &PluginLineWrap{}
+	p := &plugin{}
 	p.checkFunc(nil, file, nil, decl.Body, nil, nil)
 }
