@@ -202,7 +202,19 @@ func TestFormatters(t *testing.T) {
 		{
 			name: "func/a one-line body does not count against the results",
 			kind: funcLit, cfg: settings(60),
-			src: "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",
+			src:  "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",
+			want: "func(\n\tpath string,\n) (config map[string]string, err error)",
+		},
+		{
+			name: "func/one param field on one line past the limit is wrapped",
+			kind: funcDecl, cfg: settings(50),
+			src:  "package p\n\nfunc (s *S) adhocPackage(pattern, query string) (*S, error) {\n\tpanic(0)\n}\n",
+			want: "func (s *S) adhocPackage(\n\tpattern, query string) (*S, error)",
+		},
+		{
+			name: "func/a literal whose ( is past the limit is left alone",
+			kind: funcLit, cfg: settings(40),
+			src: "package p\n\nvar ok = containsFunctionValue(someList, func(item string) bool { return true })\n",
 		},
 		{
 			name: "func/generic with no params and wrapped results",

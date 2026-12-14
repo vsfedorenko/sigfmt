@@ -137,3 +137,9 @@ var anotherFunc = func(ctx context.Context) error {
 func BraceAtTheLimit(firstParameter string, secondParameter int, thirdParameter bool) (resultValueOut string, err error) { // want "Signature can be formatted more compactly"
 	return "", nil
 }
+
+// A signature still on one line is wrapped when it runs past the limit,
+// even with a single parameter field.
+func MergeConfigurationOverrides(primaryOverrides, secondaryOverrides map[string]string) (merged map[string]string, err error) { // want "Signature can be formatted more compactly"
+	return nil, nil
+}

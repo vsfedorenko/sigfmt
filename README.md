@@ -369,7 +369,9 @@ signature is packed depends on its kind.
 ##### A. Functions (respect a vertical layout)
 When every parameter already sits on its own line, `sigfmt` leaves the
 signature as written: that layout is a deliberate choice. Any other multi-line
-layout is repacked:
+layout is repacked, and so is a signature still on one line that runs past the
+limit, even with a single parameter field (unless the params' `(` is itself
+past the limit, as for a func literal deep in a call):
 
 ```diff
 - func ProcessData(ctx context.Context, sourcePath string, destinationPath string,
