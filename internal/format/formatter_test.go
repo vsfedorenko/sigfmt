@@ -205,10 +205,16 @@ func TestFormatters(t *testing.T) {
 			src: "package p\n\nvar x = someCall(alpha, beta, gamma, func(w Writer, r Reader) { work(w, r) })\n",
 		},
 		{
+			name: "func/a one-line body does not keep ) off the last line",
+			kind: funcDecl, cfg: settings(70),
+			src:  "package p\n\nfunc g(alphaValue string, betaValue int, gammaValue bool) (config map[string]string, err error) { return nil, nil }\n",
+			want: "func g(alphaValue string, betaValue int,\n\tgammaValue bool) (config map[string]string, err error)",
+		},
+		{
 			name: "func/a one-line body does not count against the results",
 			kind: funcLit, cfg: settings(60),
 			src:  "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",
-			want: "func(\n\tpath string,\n) (config map[string]string, err error)",
+			want: "func(\n\tpath string) (config map[string]string, err error)",
 		},
 		{
 			name: "func/one param field on one line past the limit is wrapped",
