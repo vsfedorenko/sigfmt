@@ -200,6 +200,12 @@ func TestFormatters(t *testing.T) {
 			src: "package p\n\nfunc Load(\n\tpath string,\n\tmode int,\n) (\n\tconfig map[string]string, warnings []string,\n\terr error,\n) {\n\tpanic(0)\n}\n",
 		},
 		{
+			name: "func/a one-line body does not keep ) off the last line",
+			kind: funcDecl, cfg: settings(70),
+			src:  "package p\n\nfunc g(alphaValue string, betaValue int, gammaValue bool) (config map[string]string, err error) { return nil, nil }\n",
+			want: "func g(alphaValue string, betaValue int,\n\tgammaValue bool) (config map[string]string, err error)",
+		},
+		{
 			name: "func/a one-line body does not count against the results",
 			kind: funcLit, cfg: settings(60),
 			src: "package p\n\nvar f = func(path string) (config map[string]string, err error) { return nil, nil }\n",

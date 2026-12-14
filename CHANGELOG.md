@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **A one-line body no longer pushes `)` onto a line of its own.** When a
+  signature with a one-line body was packed, the body still counted against
+  the last params line, so `)` and the results were moved down for room the
+  body never takes: gofmt puts the body on its own lines once the signature
+  spans several. Only the body's ` {` counts now, as it already did for
+  wrapping results.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never
