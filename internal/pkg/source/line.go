@@ -125,14 +125,11 @@ func alignedName(line, indent string, col int) (int, bool) {
 		line[col] == ' ' || line[col] == '\t' || line[col-1] != ' ' {
 		return 0, false
 	}
+	// The line is longer than col, so code is never empty.
 	code := line[len(indent):]
-	if code == "" || code[0] == ' ' || code[0] == '\t' ||
+	if code[0] == ' ' || code[0] == '\t' ||
 		strings.HasPrefix(code, "//") || strings.HasPrefix(code, "/*") {
 		return 0, false
 	}
-	name := strings.TrimRight(line[:col], " ")
-	if len(name) <= len(indent) {
-		return 0, false
-	}
-	return len(name) - len(indent), true
+	return len(strings.TrimRight(line[:col], " ")) - len(indent), true
 }

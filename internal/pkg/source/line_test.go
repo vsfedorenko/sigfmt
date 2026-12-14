@@ -92,6 +92,16 @@ func TestWrappedLinePrefix(t *testing.T) {
 			want: "\tx = ",
 		},
 		{
+			name: "a long comment line ends the lines above",
+			src:  "var (\n\tlongerName = 1\n\t// abcdefg reaches the column\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx = ",
+		},
+		{
+			name: "a deeper line ends the lines above",
+			src:  "var (\n\tlongerName = g(\n\t\tvalue     z)\n\tx          = func() {}\n\ty          = 2\n)\n",
+			want: "\tx = ",
+		},
+		{
 			name: "a blank line ends the lines above",
 			src:  "var (\n\tlongerName = 1\n\n\tx          = func() {}\n\ty          = 2\n)\n",
 			want: "\tx = ",
