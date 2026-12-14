@@ -130,3 +130,7 @@ var myFunc = func(
 var anotherFunc = func(ctx context.Context) error {
 	return nil
 }
+
+// The one-line body does not count against the last params line: gofmt moves
+// it to its own lines once the signature spans several, so `)` stays there.
+func E(a int, trailingOptions []string) (mergedMap map[string]string, failure error) { panic(0) } // want "Signature can be formatted more compactly"

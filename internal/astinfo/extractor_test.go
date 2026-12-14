@@ -182,3 +182,28 @@ func TestMethodAndStructFieldEdgeInputs(t *testing.T) {
 		assert.Equal(t, token.Pos(7), sig.DiagPos, "diagPos falls back to params closing")
 	})
 }
+
+func TestFuncType(t *testing.T) {
+	code := `package test
+
+type Mapper[T any] func(input T, index int) (T, error)
+`
+	fset, file := parseCode(t, code)
+	e := New(render.New(8))
+
+	typeSpec := file.Decls[0].(*ast.GenDecl).Specs[0].(*ast.TypeSpec)
+	ft := typeSpec.Type.(*ast.FuncType)
+
+	sig := e.FuncType(fset, ft)
+
+	if assert.NotNil(t, sig) {
+		// The name and type params before `func` are not part of it.
+		assert.Equal(t, ft.Func, sig.Start)
+		assert.Equal(t, "func", sig.Head)
+		assert.Equal(t, "func(input T, index int) (T, error)", sig.OneLineText)
+	}
+
+	t.Run("no keyword position", func(t *testing.T) {
+		assert.Nil(t, e.FuncType(fset, &ast.FuncType{Params: &ast.FieldList{}}))
+	})
+}
