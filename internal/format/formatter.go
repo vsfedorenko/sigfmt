@@ -20,6 +20,7 @@ import (
 	"github.com/vsfedorenko/sigfmt/internal/render"
 )
 
+// The texts every diagnostic and its suggested fix carry.
 const (
 	DiagnosticMessage = "Signature can be formatted more compactly"
 	FixMessage        = "Format signature"
@@ -60,7 +61,7 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 	}
 	file := loader.Load(sig.Start)
 	if file.OK {
-		sig.PrefixText = file.LinePrefix(sig.Start)
+		sig.PrefixText = file.WrappedLinePrefix(sig.Start)
 		sig.SuffixText = file.LineSuffix(sig.End)
 	}
 	newText := propose(file, sig)

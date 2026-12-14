@@ -266,6 +266,6 @@ func TestGetLoadMode(t *testing.T) {
 // A signature the extractor could not build (nil) is skipped without
 // touching the pass or the formatter.
 func TestCheckAndReport_NilSignature(t *testing.T) {
-	p := &PluginLineWrap{}
+	p := &plugin{}
 	assert.NotPanics(t, func() { p.checkAndReport(nil, nil, nil, nil) })
 }
