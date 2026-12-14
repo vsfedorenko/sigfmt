@@ -131,6 +131,15 @@ var anotherFunc = func(ctx context.Context) error {
 	return nil
 }
 
+// gofmt pads handler to readTimeoutSeconds below it, which puts the line past
+// the limit. Wrapping handler would expand its body, end the alignment and drop
+// that padding, and then the signature fits on one line again: a second run
+// would collapse it back. The padding is not counted, so it is left alone.
+var (
+	handler            = func(firstArgument string, secondArgument int, ok bool) error { return nil }
+	readTimeoutSeconds = 30
+)
+
 // The one-line body does not count against the last params line: gofmt moves
 // it to its own lines once the signature spans several, so `)` stays there.
 func E(a int, trailingOptions []string) (mergedMap map[string]string, failure error) { panic(0) } // want "Signature can be formatted more compactly"
