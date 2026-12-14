@@ -20,6 +20,7 @@ import (
 	"github.com/vsfedorenko/sigfmt/internal/render"
 )
 
+// The texts every diagnostic and its suggested fix carry.
 const (
 	DiagnosticMessage = "Signature can be formatted more compactly"
 	FixMessage        = "Format signature"
@@ -60,7 +61,7 @@ func (b base) check(loader *source.Loader, sig *domain.Signature, propose func(*
 	}
 	file := loader.Load(sig.Start)
 	if file.OK {
-		sig.PrefixText = file.LinePrefix(sig.Start)
+		sig.PrefixText = file.WrappedLinePrefix(sig.Start)
 		sig.SuffixText = file.LineSuffix(sig.End)
 	}
 	newText := propose(file, sig)
@@ -158,8 +159,6 @@ func (b base) isOneLine(file *source.File, sig *domain.Signature) bool {
 	return fset.Position(sig.Start).Line == fset.Position(sig.End).Line
 }
 
-// paramsOnSeparateLines reports whether every parameter starts on its own
-// line (one per line). A mixed layout is reformatted.
 // paramsVertical reports whether the source keeps its params in gofmt's
 // vertical layout, which format leaves alone: one field per line. A
 // signature still on one line is not in that layout even with a single
@@ -181,6 +180,8 @@ func (b base) paramsOpenFits(file *source.File, sig *domain.Signature) bool {
 	return ok && b.prefixLen(sig)+b.width(head) <= b.config.MaxLineLen
 }
 
+// paramsOnSeparateLines reports whether every parameter starts on its own
+// line (one per line). A mixed layout is reformatted.
 func paramsOnSeparateLines(fset *token.FileSet, params []*ast.Field) bool {
 	if len(params) <= 1 {
 		return true
