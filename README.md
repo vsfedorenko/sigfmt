@@ -467,6 +467,11 @@ The linter measures the whole line the signature sits on, considering:
   already on one line that fits up to its last character is left alone even if
   a one-line body after it runs past the limit; a body's ` {` with nothing
   after it always counts, since it cannot leave the signature's line
+- gofmt's alignment padding before the signature, such as the spaces after a
+  name in a `var` block, only as far as the lines above it call for. Once a
+  signature spans several lines, gofmt no longer aligns it with the lines
+  below, and a key's value in a composite literal not at all, so that padding
+  would go away after the fix
 - Receiver length (for methods)
 - Type parameter length (for generics)
 - Return type length
