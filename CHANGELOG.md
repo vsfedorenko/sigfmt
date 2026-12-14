@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Results after empty params are wrapped.** With no params, a result list
+  past the limit was measured as if it could follow a `)` on a line of its
+  own, which never happens, so `func (s *S) rootDirs() (map[string]string,
+  error) {` stayed too long. Such a declaration or interface method now
+  wraps its results after `() (`; a func literal inside an expression keeps
+  the old measure.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never

@@ -41,3 +41,8 @@ type ResultsFetcher interface {
 // A one-line function literal whose results fit once its body moves to its
 // own lines is left alone: the body does not count against the results.
 var resultsLiteral = func(path string) (configurationByName map[string]string, err error) { return nil, nil }
+
+// With no params, nothing can move before the results: they are wrapped.
+func DetermineRootDirectoriesForEveryModuleInTheWorkspace() (moduleRoots map[string]string, replacedRoots []string, err error) { // want "Signature can be formatted more compactly"
+	return nil, nil, nil
+}

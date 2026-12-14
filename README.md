@@ -817,7 +817,8 @@ are wrapped the same way: `(` ends the line, the results are packed on
 indented lines, and `)` closes them on the signature's indent. Only the
 body's ` {` counts after them, since gofmt moves a one-line body to its own
 lines once the signature spans several. Results you already wrapped are kept
-wrapped.
+wrapped. With no params, a declaration's results follow `()` on its first
+line, so they are wrapped as soon as that line runs past the limit.
 ```diff
 - func Load(path string, mode int) (configurationByName map[string]string, warningsSeenWhileLoading []string, loadedFromPathOnDisk string, err error) {
 + func Load(path string, mode int) (

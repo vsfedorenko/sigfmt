@@ -69,7 +69,12 @@ func (p packer) pack(file *source.File, sig *domain.Signature) string {
 // resultsOverflow reports whether the results in parentheses cannot fit
 // even on a line of their own after the params' `)` at the signature's
 // indent, together with the rest of the line. Then only wrapping the
-// result list itself can keep the line within the limit.
+// result list itself can keep the line within the limit. With no params
+// and no type params nothing can move to another line before the results:
+// they follow `()` on the signature's first line. That is only measured
+// for a signature that starts its line (a declaration or an interface
+// method): a func literal inside an expression keeps the measure above, so
+// a short literal deep in a call is not split for the code around it.
 func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, baseIndent string) bool {
 	res := sig.FuncType.Results
 	if res == nil || len(res.List) == 0 || (len(res.List) == 1 && len(res.List[0].Names) == 0) {
@@ -82,8 +87,13 @@ func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, base
 	if strings.HasPrefix(suffix, " {") {
 		suffix = " {"
 	}
-	return p.width(baseIndent)+
-		1+
+	lead := p.width(baseIndent) + 1 // the params' `)` on a line of its own
+	if ft := sig.FuncType; len(ft.Params.List) == 0 &&
+		(ft.TypeParams == nil || len(ft.TypeParams.List) == 0) &&
+		strings.TrimSpace(sig.PrefixText) == "" {
+		lead = p.width(sig.PrefixText) + p.width(sig.Head) + 2 // `()` after the head
+	}
+	return lead+
 		p.width(p.renderer.Results(fset, res))+
 		p.width(suffix) > p.config.MaxLineLen
 }
