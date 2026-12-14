@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Named func types are formatted.** A type declared as a func type
+  (`type ParseFunc func(...) (Elem, error)`) was never checked, however long.
+  It is now formatted like a function: collapsed when it fits, packed when it
+  does not, and kept when its params are one per line. The name and type
+  params before `func` stay as written (3 types in golang.org/x/tools and
+  golang.org/x/net at a limit of 80).
 - **Struct and interface types written inline are checked.** Only named
   types (`type S struct { ... }`) used to be checked, so a func field in a
   table-test struct, a `var x interface { ... }` or a struct nested in
@@ -72,6 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts only as far as the lines above still call for it once the
   signature spans several lines (none for a composite literal's value). Seen
   in golang.org/x/tools at a limit of 60.
+- **A one-line body no longer pushes `)` onto a line of its own.** When a
+  signature with a one-line body was packed, the body still counted against
+  the last params line, so `)` and the results were moved down for room the
+  body never takes: gofmt puts the body on its own lines once the signature
+  spans several. Only the body's ` {` counts now, as it already did for
+  wrapping results.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never

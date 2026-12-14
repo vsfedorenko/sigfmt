@@ -109,3 +109,10 @@ var (
 	handler            = func(firstArgument string, secondArgument int, ok bool) error { return nil }
 	readTimeoutSeconds = 30
 )
+
+// The one-line body does not count against the last params line: gofmt moves
+// it to its own lines once the signature spans several, so `)` stays there.
+func E(a int,
+	trailingOptions []string) (mergedMap map[string]string, failure error) {
+	panic(0)
+} // want "Signature can be formatted more compactly"
