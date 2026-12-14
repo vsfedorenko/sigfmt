@@ -44,15 +44,21 @@ func (e *Extractor) Method(fset *token.FileSet, names []*ast.Ident, ft *ast.Func
 	return e.signature(fset, names[0].Pos(), names[0].Name, ft)
 }
 
-// StructField extracts a func-typed struct field. A field may be declared
-// with several names (`Handler, Fallback func(...)`); all of them are
-// rendered and rewritten together — dropping any would silently delete a
-// struct field.
+// StructField extracts a func-typed struct field. The signature starts at
+// its `func` keyword, so the names before it and gofmt's alignment padding
+// stay as written and count as part of the line's prefix: rewriting them
+// would drop the padding, which gofmt then puts back, so the fix would
+// never settle and its width would be off by the padding.
 func (e *Extractor) StructField(fset *token.FileSet, names []*ast.Ident, ft *ast.FuncType) *domain.Signature {
 	if len(names) == 0 {
 		return nil
 	}
-	return e.signature(fset, names[0].Pos(), field.RenderNames(names)+" func", ft)
+	if !ft.Func.IsValid() {
+		// No keyword position (a synthesized node): rewrite the names too,
+		// all of them, since dropping any would delete a struct field.
+		return e.signature(fset, names[0].Pos(), field.RenderNames(names)+" func", ft)
+	}
+	return e.signature(fset, ft.Func, "func", ft)
 }
 
 // signature builds the Signature spanning start to the end of the params

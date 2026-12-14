@@ -167,3 +167,10 @@ type MultiNamePacked struct {
 		moreIdentifier string,
 	) error // want "Signature can be formatted more compactly"
 }
+
+// gofmt aligns the field types, so the padding after check counts toward the
+// line: it is past the limit even though "check func(...)" alone fits.
+type AlignedFields struct {
+	ReadTimeoutForTheWholeRequestInSeconds int
+	check                                  func(firstArgument string, secondArgument int, thirdArgument bool, fourth []byte) error // want "Signature can be formatted more compactly"
+}

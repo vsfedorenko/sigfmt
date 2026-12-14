@@ -265,7 +265,7 @@ func TestFormatters(t *testing.T) {
 			name: "field/packed",
 			kind: structField, cfg: settings(60),
 			src:  "package p\n\ntype S struct {\n\tHandler func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdelta []byte,\n\t) error\n}\n",
-			want: "Handler func(alpha int, beta string, gamma float64,\n\t\tdelta []byte) error",
+			want: "func(alpha int, beta string, gamma float64,\n\t\tdelta []byte) error",
 		},
 		{
 			name: "field/not packed when switched off",
@@ -276,7 +276,7 @@ func TestFormatters(t *testing.T) {
 			name: "field/several names are kept",
 			kind: structField, cfg: settings(120),
 			src:  "package p\n\ntype S struct {\n\tA, B func(\n\t\tx int,\n\t)\n}\n",
-			want: "A, B func(x int)",
+			want: "func(x int)",
 		},
 		{
 			name: "field/compact tagged one-liner is left alone",
@@ -287,32 +287,32 @@ func TestFormatters(t *testing.T) {
 			name: "field/tagged multi-line still collapses",
 			kind: structField, cfg: settings(120),
 			src:  "package p\n\ntype S struct {\n\tH func(\n\t\ta int,\n\t\tb string,\n\t) error `json:\"h\"`\n}\n",
-			want: "H func(a int, b string) error",
+			want: "func(a int, b string) error",
 		},
 		{
 			name: "field/tag counts against the packing budget",
 			kind: structField, cfg: settings(80),
 			src:  "package p\n\ntype S struct {\n\tH func(ctx any, request any, response any, options map[string]any, extra []byte, verbose bool) (string, error) `json:\"h\"`\n}\n",
-			want: "H func(ctx any, request any, response any,\n\t\toptions map[string]any, extra []byte,\n\t\tverbose bool) (string, error)",
+			want: "func(ctx any, request any, response any,\n\t\toptions map[string]any, extra []byte,\n\t\tverbose bool) (string, error)",
 		},
 
 		{
 			name: "field/space-indented source keeps spaces",
 			kind: structField, cfg: settings(60),
 			src:  "package p\n\ntype S struct {\n    Handler func(alpha int, beta string,\n        gamma float64, delta []byte) error\n}\n",
-			want: "Handler func(alpha int, beta string, gamma float64,\n        delta []byte) error",
+			want: "func(alpha int, beta string, gamma float64,\n        delta []byte) error",
 		},
 		{
 			name: "field/param groups with a tag",
 			kind: structField, cfg: settings(70, groups([]string{"context.Context", "*sql.Tx"})),
 			src:  "package p\n\ntype S struct {\n\tH func(\n\t\tctx context.Context,\n\t\ttx *sql.Tx,\n\t\tquery string,\n\t\targs []any,\n\t) error `json:\"h\"`\n}\n",
-			want: "H func(ctx context.Context, tx *sql.Tx,\n\t\tquery string, args []any) error",
+			want: "func(ctx context.Context, tx *sql.Tx,\n\t\tquery string, args []any) error",
 		},
 		{
 			name: "field/tag too long for the last line moves ) to its own line",
 			kind: structField, cfg: settings(60),
 			src:  "package p\n\ntype S struct {\n\tH func(alpha int, beta string,\n\t\tgamma float64, deltaWithALongName []byte) (string, error) `json:\"handler,omitempty\"`\n}\n",
-			want: "H func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdeltaWithALongName []byte,\n\t) (string, error)",
+			want: "func(\n\t\talpha int,\n\t\tbeta string,\n\t\tgamma float64,\n\t\tdeltaWithALongName []byte,\n\t) (string, error)",
 		},
 
 		// The whole line counts: code before the signature and after it.

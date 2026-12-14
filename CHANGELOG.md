@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Struct fields aligned by gofmt are measured with their padding, and their
+  fix settles.** A func-typed field's fix rewrote its names and dropped the
+  padding gofmt puts before the type, so gofmt put it back and the field was
+  reported again on every run; its width also left that padding out, so an
+  aligned field past the limit could be missed. The fix now starts at `func`
+  and leaves the names and padding as written.
 - **A body's ` {` just past the limit is no longer ignored.** A one-line
   signature that fit the limit exactly was left alone even when the ` {`
   opening its body ran one or two columns past it, so those lines were never

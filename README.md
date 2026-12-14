@@ -673,6 +673,9 @@ func Map[T any, R any](items []T, fn func(T) R) []R  // 54 chars (fits in 120)
 
 ### 4. Struct Fields with Function Types
 
+The fix starts at the field's `func`: the names before it, and the padding
+gofmt adds to align field types, stay as written and count toward the line.
+
 **Simple Handlers:**
 ```diff
   type Handler struct {

@@ -113,8 +113,8 @@ type MyStruct struct {
 	sig := e.StructField(fset, field.Names, field.Type.(*ast.FuncType))
 
 	assert.NotNil(t, sig)
-	assert.Equal(t, "Handler func", sig.Head)
-	assert.Equal(t, "Handler func(req Request) Response", sig.OneLineText)
+	assert.Equal(t, "func", sig.Head)
+	assert.Equal(t, "func(req Request) Response", sig.OneLineText)
 }
 
 func TestStructFieldMultipleNames(t *testing.T) {
@@ -136,10 +136,11 @@ type MyStruct struct {
 	sig := e.StructField(fset, field.Names, field.Type.(*ast.FuncType))
 
 	assert.NotNil(t, sig)
-	// Every declared name must be rendered — a fix that drops any of them
-	// silently deletes a struct field.
-	assert.Equal(t, "Handler, Fallback func", sig.Head)
-	assert.Equal(t, "Handler, Fallback func(req Request) Response", sig.OneLineText)
+	// The signature starts at `func`, so every declared name, and gofmt's
+	// alignment padding after them, stays as written.
+	assert.Equal(t, field.Type.(*ast.FuncType).Func, sig.Start)
+	assert.Equal(t, "func", sig.Head)
+	assert.Equal(t, "func(req Request) Response", sig.OneLineText)
 }
 
 // Edge inputs: no names, invalid positions — the extractors must return nil
@@ -156,6 +157,15 @@ func TestMethodAndStructFieldEdgeInputs(t *testing.T) {
 
 	t.Run("struct field without names", func(t *testing.T) {
 		assert.Nil(t, e.StructField(fset, nil, ft), "no names -> nil")
+	})
+
+	t.Run("struct field without a func keyword position", func(t *testing.T) {
+		names := []*ast.Ident{{Name: "A", NamePos: token.Pos(1)}, {Name: "B", NamePos: token.Pos(4)}}
+		sig := e.StructField(fset, names, ft)
+		if assert.NotNil(t, sig) {
+			assert.Equal(t, token.Pos(1), sig.Start, "starts at the first name")
+			assert.Equal(t, "A, B func", sig.Head, "every name is rendered")
+		}
 	})
 
 	t.Run("method with invalid start", func(t *testing.T) {
