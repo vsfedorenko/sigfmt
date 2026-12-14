@@ -51,7 +51,7 @@ func (p packer) pack(file *source.File, sig *domain.Signature) string {
 
 	// What follows the params' `)` on its line: the results and the rest
 	// of the line, or only ` (` when the results are wrapped themselves.
-	trailer := p.width(results) + p.width(sig.SuffixText)
+	trailer := p.width(results) + p.width(lineRest(sig))
 	wrapResults := p.resultsOverflow(fset, sig, baseIndent)
 	if wrapResults {
 		trailer = 2
@@ -80,13 +80,6 @@ func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, base
 	if res == nil || len(res.List) == 0 || (len(res.List) == 1 && len(res.List[0].Names) == 0) {
 		return false // no results, or a single unnamed type without parentheses
 	}
-	// A body's ` {` stays on the line, but a one-line body after it does
-	// not: gofmt moves it to its own lines once the signature spans
-	// several, so only the brace counts.
-	suffix := sig.SuffixText
-	if strings.HasPrefix(suffix, " {") {
-		suffix = " {"
-	}
 	lead := p.width(baseIndent) + 1 // the params' `)` on a line of its own
 	if ft := sig.FuncType; len(ft.Params.List) == 0 &&
 		(ft.TypeParams == nil || len(ft.TypeParams.List) == 0) &&
@@ -95,7 +88,19 @@ func (p packer) resultsOverflow(fset *token.FileSet, sig *domain.Signature, base
 	}
 	return lead+
 		p.width(p.renderer.Results(fset, res))+
-		p.width(suffix) > p.config.MaxLineLen
+		p.width(lineRest(sig)) > p.config.MaxLineLen
+}
+
+// lineRest is what stays on the signature's last line after it once the
+// signature is packed. A body's ` {` stays, but a one-line body after it
+// does not: gofmt moves it to its own lines once the signature spans
+// several, so only the brace counts. Anything else, such as a struct tag,
+// stays whole.
+func lineRest(sig *domain.Signature) string {
+	if strings.HasPrefix(sig.SuffixText, " {") {
+		return " {"
+	}
+	return sig.SuffixText
 }
 
 // typeParamsOverflow reports whether the line cannot fit without wrapping

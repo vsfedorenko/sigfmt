@@ -59,6 +59,8 @@ The linter analyzes:
 - **Anonymous functions / Literals** (`var f = func(...)`)
 - **Methods in interfaces** (`type I interface { Method(...) }`)
 - **Struct fields with function type** (`type S struct { Callback func(...) }`)
+- **Named func types** (`type Handler func(...)`), formatted like functions;
+  the name and any type params before `func` stay as written
 - **Struct and interface types written inline**: a table-test struct
   (`tests := []struct { run func(...) }`), a `var x interface { ... }`, a
   struct nested in another struct. A type written on one line
@@ -369,7 +371,9 @@ signature is packed depends on its kind.
 ##### A. Functions (respect a vertical layout)
 When every parameter already sits on its own line, `sigfmt` leaves the
 signature as written: that layout is a deliberate choice. Any other multi-line
-layout is repacked:
+layout is repacked, and so is a signature still on one line that runs past the
+limit, even with a single parameter field (unless the params' `(` is itself
+past the limit, as for a func literal deep in a call):
 
 ```diff
 - func ProcessData(ctx context.Context, sourcePath string, destinationPath string,
