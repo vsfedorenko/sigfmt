@@ -23,17 +23,16 @@ func (f *formatter) expr(n ast.Expr) string {
 	if s, ok := plainType(n); ok {
 		return s
 	}
+	// Printing fails only when the writer does, and a Builder does not.
 	var sb strings.Builder
-	if err := printer.Fprint(&sb, f.fset, n); err != nil {
-		return "\n" // unprintable: never rewrite
-	}
+	_ = printer.Fprint(&sb, f.fset, n)
 	if strings.Contains(sb.String(), "\n") {
 		// The printer kept the line breaks of the source, such as those
 		// of a func type with a parameter per line. Print again without
 		// them. (Not the first time round: without line information the
 		// printer spreads the body of a func literal.)
 		sb.Reset()
-		_ = printer.Fprint(&sb, noLines, n) // printed once already: cannot fail
+		_ = printer.Fprint(&sb, noLines, n)
 	}
 	return sb.String()
 }

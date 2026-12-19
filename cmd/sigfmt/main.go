@@ -53,7 +53,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"go/scanner"
 	"io"
 	"io/fs"
 	"os"
@@ -145,7 +144,7 @@ func (c *command) formatStdin(stdin io.Reader) error {
 	if err != nil {
 		return err
 	}
-	return c.format("<standard input>", src, 0)
+	return c.format("<standard input>", src)
 }
 
 // formatPath formats a file, or every Go file of a directory tree. The
@@ -159,7 +158,7 @@ func (c *command) formatPath(path string) error {
 		return err
 	}
 	if !info.IsDir() {
-		return c.formatFile(path, info)
+		return c.formatFile(path)
 	}
 	return filepath.WalkDir(path, func(name string, d fs.DirEntry, err error) error {
 		switch {
@@ -170,11 +169,7 @@ func (c *command) formatPath(path string) error {
 				return filepath.SkipDir
 			}
 		case isGoFile(d):
-			info, err := d.Info()
-			if err != nil {
-				return err
-			}
-			c.report(c.formatFile(name, info))
+			c.report(c.formatFile(name))
 		}
 		return nil
 	})
@@ -191,7 +186,7 @@ func isGoFile(d fs.DirEntry) bool {
 	return !d.IsDir() && !strings.HasPrefix(name, ".") && strings.HasSuffix(name, ".go")
 }
 
-func (c *command) formatFile(name string, info fs.FileInfo) error {
+func (c *command) formatFile(name string) error {
 	if c.ignoreTests && strings.HasSuffix(name, "_test.go") {
 		return nil
 	}
@@ -199,22 +194,24 @@ func (c *command) formatFile(name string, info fs.FileInfo) error {
 	if err != nil {
 		return err
 	}
-	return c.format(name, src, info.Mode().Perm())
+	return c.format(name, src)
 }
 
 // format formats src, the content of the named file, and does with the
 // result what the flags ask for.
-func (c *command) format(name string, src []byte, perm fs.FileMode) error {
+func (c *command) format(name string, src []byte) error {
 	res, err := format.Source(src, c.opts)
 	if err != nil {
-		return parseError{name, err}
+		// A syntax error carries its line and column; the name goes in front.
+		return fmt.Errorf("%s:%w", name, err)
 	}
 	if !bytes.Equal(src, res) {
 		if c.list {
 			fmt.Fprintln(c.stdout, name)
 		}
 		if c.write {
-			if err := os.WriteFile(name, res, perm); err != nil {
+			// The file exists, so it keeps its permissions.
+			if err := os.WriteFile(name, res, 0o644); err != nil {
 				return err
 			}
 		}
@@ -239,26 +236,6 @@ func (c *command) report(err error) {
 	}
 	fmt.Fprintln(c.stderr, err)
 	c.status = 2
-}
-
-// parseError is a syntax error in a named file.
-type parseError struct {
-	name string
-	err  error
-}
-
-// Error lists every syntax error on a line of its own, each with the
-// file name in front of its position, as gofmt prints them.
-func (e parseError) Error() string {
-	var list scanner.ErrorList
-	if !errors.As(e.err, &list) {
-		return e.name + ": " + e.err.Error()
-	}
-	lines := make([]string, len(list))
-	for i, err := range list {
-		lines[i] = e.name + ":" + err.Error()
-	}
-	return strings.Join(lines, "\n")
 }
 
 // buildVersion is the module version the binary was built from.

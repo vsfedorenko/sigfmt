@@ -98,11 +98,33 @@ func TestPlainType(t *testing.T) {
 		}
 	}
 
-	for _, typ := range []string{"[4]int", "func()", "struct{}", "T[int]", "map[string]func()", "chan struct{}"} {
+	for _, typ := range []string{
+		"[4]int", "func()", "struct{}", "T[int]", "map[string]func()", "map[[4]int]string", "chan struct{}",
+		"*[4]int", "[][4]int", "...func()", "pkg.T[int]",
+	} {
 		_, file := parseFile(t, "package p\n\nfunc F(x "+typ+") {}\n")
 		if got, ok := plainType(file.Decls[0].(*ast.FuncDecl).Type.Params.List[0].Type); ok {
 			t.Errorf("%s: plainType = %q, want it left to go/printer", typ, got)
 		}
+	}
+}
+
+func TestPlainTypeEllipsis(t *testing.T) {
+	if _, ok := plainType(&ast.Ellipsis{}); ok {
+		t.Error("plainType of ... without a type: want it left to go/printer")
+	}
+}
+
+// A file with syntax errors can leave holes in the tree: signatures
+// without parameters or without a place are skipped.
+func TestSignaturesIncomplete(t *testing.T) {
+	f, file := parseFile(t, "package p\n\nfunc F(a int) {}\n\ntype T struct {\n\tF func()\n}\n")
+	file.Decls[0].(*ast.FuncDecl).Type.Params = nil
+	if got := signatures(file, f); len(got) != 1 || got[0].kind != fieldSig {
+		t.Errorf("got %d signatures, want only the struct field", len(got))
+	}
+	if f.multiLine(file.Pos(), nil) || f.multiLine(file.Pos(), &ast.FieldList{}) {
+		t.Error("a type without a field list or a closing brace is not multi-line")
 	}
 }
 

@@ -1,10 +1,15 @@
 package sigfmt
 
 import (
+	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"reflect"
 	"testing"
 
 	"github.com/golangci/plugin-module-register/register"
+	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 
 	"github.com/vsfedorenko/sigfmt/format"
@@ -101,6 +106,26 @@ func TestPlugin(t *testing.T) {
 // The plugin must be registered under the name golangci-lint looks up.
 func TestRegistered(t *testing.T) {
 	if _, err := register.GetPlugin("sigfmt"); err != nil {
+		t.Error(err)
+	}
+}
+
+// A file whose text cannot be read, such as cgo output that is gone by
+// the time the analyzer runs, is skipped.
+func TestRunUnreadableFile(t *testing.T) {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "gone.go", "package p\n\nfunc F(\n\ta int,\n) {\n}\n", parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pass := &analysis.Pass{
+		Fset:     fset,
+		Files:    []*ast.File{file},
+		ReadFile: func(string) ([]byte, error) { return nil, errors.New("gone") },
+		Report:   func(d analysis.Diagnostic) { t.Errorf("unexpected diagnostic: %s", d.Message) },
+	}
+	c := config{opts: format.DefaultOptions()}
+	if _, err := c.run(pass); err != nil {
 		t.Error(err)
 	}
 }

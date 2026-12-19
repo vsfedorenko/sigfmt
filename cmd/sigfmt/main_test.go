@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 const (
@@ -197,6 +199,34 @@ func TestErrors(t *testing.T) {
 	}
 	if _, stderr, status := sigfmt(t, dir, "", "-h"); status != 0 || !strings.Contains(stderr, "usage: sigfmt") {
 		t.Errorf("-h: status %d, stderr %q", status, stderr)
+	}
+
+	// A file that cannot be read is reported, and the walk goes on.
+	if err := os.Symlink("nowhere.go", filepath.Join(dir, "dangling.go")); err != nil {
+		t.Skip(err)
+	}
+	stdout, stderr, status = sigfmt(t, dir, "", "-l", ".")
+	if status != 2 || !strings.Contains(stderr, "dangling.go") || stdout != "a.go\n" {
+		t.Errorf("a dangling link: status %d, stderr %q, stdout %q", status, stderr, stdout)
+	}
+}
+
+// failing is a writer that cannot be written to.
+type failing struct{}
+
+func (failing) Write([]byte) (int, error) { return 0, errors.New("closed pipe") }
+
+func TestIOErrors(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if status := run(nil, iotest.ErrReader(errors.New("no input")), &stdout, &stderr); status != 2 {
+		t.Errorf("unreadable standard input: status %d, want 2", status)
+	}
+	stderr.Reset()
+	if status := run([]string{"-d"}, strings.NewReader(unformatted), failing{}, &stderr); status != 2 {
+		t.Errorf("-d to a closed output: status %d, want 2", status)
+	}
+	if !strings.Contains(stderr.String(), "closed pipe") {
+		t.Errorf("stderr %q does not say why", stderr.String())
 	}
 }
 

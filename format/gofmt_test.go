@@ -1,6 +1,29 @@
 package format
 
-import "testing"
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// gofmt folds gofmt's respacing into the fixes only when it can tell
+// where each piece belongs. Fixes it cannot make sense of, which format
+// never produces, are returned as they are.
+func TestGofmtKeepsFixesItCannotPlace(t *testing.T) {
+	const src = "package p\n\nfunc F(a int) {}\n"
+	start, end := strings.Index(src, "func"), strings.Index(src, " {}")
+	for name, text := range map[string]string{
+		"gofmt changes a token":      "func F(a int,)",
+		"space before the signature": "\n\n\nfunc F(a int)",
+		"space after the signature":  "func F(a int)   ",
+	} {
+		f, _ := parseFile(t, src)
+		fixes := []fix{{edits: []edit{{start, end, text}}}}
+		if got := f.gofmt(fixes); !reflect.DeepEqual(got, fixes) {
+			t.Errorf("%s: fixes changed to %v", name, got)
+		}
+	}
+}
 
 func TestSpacingEdits(t *testing.T) {
 	tests := []struct {

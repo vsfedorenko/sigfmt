@@ -88,11 +88,8 @@ func Source(src []byte, opts Options) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := newFormatter(fset, file, src, opts)
-	if f == nil {
-		return src, nil
-	}
-	fixes := f.fixes(file)
+	// src is the text file was parsed from: there is a formatter.
+	fixes := newFormatter(fset, file, src, opts).fixes(file)
 	if len(fixes) == 0 {
 		return src, nil
 	}
