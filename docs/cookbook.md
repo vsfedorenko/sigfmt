@@ -290,7 +290,7 @@ falls.
 2.  **Keep `golines`** if you also need to shorten non-signature long lines
     (struct literals, long chains, etc.). The two tools are complementary —
     `golines` handles general line wrapping, `sigfmt` handles signatures.
-3.  **Run `sigfmt --fix`** once to reformat your existing signatures, then commit
+3.  **Run `sigfmt -w .`** once to reformat your existing signatures, then commit
     the result. Subsequent runs only flag new violations.
 4.  **Configure `param-groups`** to encode your project's conventions (e.g.
     always pair `context.Context` with a transaction handle).
@@ -352,8 +352,8 @@ When running `sigfmt` directly (not via `golangci-lint`), the same settings are
 available as flags:
 
 ```bash
-sigfmt -max-line-len 100 -tab-width 4 -pack-struct-fields=false ./...
-sigfmt -fix ./...
+sigfmt -l -max-line-len 100 -tab-width 4 -pack-struct-fields=false .
+sigfmt -w .
 ```
 
 | Flag | Equivalent setting |

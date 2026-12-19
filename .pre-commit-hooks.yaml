@@ -8,17 +8,17 @@
 #       hooks:
 #         - id: sigfmt
 #
-# `sigfmt` checks changed files and blocks the commit on violations (exit 3).
-# `sigfmt-fix` is the same check with -fix: it rewrites files in place and
-# fails the hook so the reformatted files get staged (stage them with
-# `git add -u` and retry, or run it manually: pre-commit run --hook-stage manual sigfmt-fix).
+# `sigfmt` checks the changed files: it prints what would change as a diff
+# and blocks the commit when there is one (`sigfmt -d` exits 1, like gofmt).
+# `sigfmt-fix` rewrites the files in place (`sigfmt -w`); run it by hand
+# with: pre-commit run --hook-stage manual sigfmt-fix
 #
-# `language: golang` builds the CLI from the pinned rev with the Go toolchain
-# available in the pre-commit environment; no global install needed.
+# `language: golang` builds the command from the pinned rev with the Go
+# toolchain available in the pre-commit environment; no global install needed.
 - id: sigfmt
   name: sigfmt
-  description: Check Go function signatures formatting
-  entry: sigfmt
+  description: Check the formatting of Go function signatures
+  entry: sigfmt -d
   language: golang
   pass_filenames: true
   types: [go]
@@ -27,7 +27,7 @@
 - id: sigfmt-fix
   name: sigfmt (fix in place)
   description: Reformat Go function signatures in place
-  entry: sigfmt -fix
+  entry: sigfmt -w
   language: golang
   pass_filenames: true
   types: [go]

@@ -1,0 +1,81 @@
+//sigfmt -max-line-len=100
+
+package length100
+
+import "context"
+
+// Simple interface with a method that should be collapsed.
+type MyInterface interface {
+	Method(ctx context.Context) error
+
+	// Method already on one line
+	OneLineMethod()
+}
+
+// Interface with multiple methods.
+type ComplexInterface interface {
+	// Short method - should be collapsed
+	Get(id string) error
+
+	// Long method - should remain split
+	ProcessWithVeryLongNameAndManyParameters(parameterOne string, parameterTwo string,
+		parameterThree string, parameterFour string) error
+
+	// Method with context
+	ProcessWithContext(ctx context.Context, parameterOne string, parameterTwo string,
+		parameterThree string, parameterFour string) error
+
+	// Very many parameters
+	ProcessManyParams(parameterOne string, parameterTwo string, parameterThree string,
+		parameterFour string, parameterFive string, parameterSix string,
+		parameterSeven string, parameterEight string) error
+
+	// Method with multiple return values - should be collapsed
+	GetMultiple(id string) (string, error)
+
+	// Method with named return values - should be collapsed
+	GetNamed(id string) (result string, err error)
+}
+
+// Interface with generics.
+type GenericInterface[T any] interface {
+	Process(item T) error
+
+	GetAll() []T
+}
+
+// Interface with multiple type parameters.
+type MultiGenericInterface[K comparable, V any] interface {
+	Get(key K) (V, bool)
+
+	Set(key K, value V) error
+
+	Delete(key K)
+}
+
+// Very long interface method (should not be collapsed).
+type VeryLongInterface interface {
+	VeryLongMethodNameThatShouldNotBeCollapsed(parameterWithVeryLongName string,
+		anotherParameterWithVeryLongName string,
+		yetAnotherParameterWithVeryLongName string) error
+}
+
+// Interface with variadic parameters.
+type VariadicInterface interface {
+	Process(items ...string) error
+}
+
+// Interface with functional types in parameters.
+type HandlerInterface interface {
+	Handle(ctx context.Context, handler func(string) error) error
+
+	HandleMultiple(ctx context.Context, handlers ...func(string) error) error
+}
+
+// Empty interface.
+type EmptyInterface interface{}
+
+// Interface with mixed parameters.
+type MixedInterface interface {
+	Process(a, b int, c string) error
+}

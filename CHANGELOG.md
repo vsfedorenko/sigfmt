@@ -7,7 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+- **The `sigfmt` command works like gofmt.** It was built on the `go vet`
+  driver: `sigfmt ./...` loaded packages, printed diagnostics and exited 3.
+  It is now a formatter with gofmt's interface: `-l` lists the files that
+  would change, `-w` rewrites them, `-d` prints a diff and exits 1 when
+  there is one, and without a path it formats standard input. Without `-l`,
+  `-w` or `-d` it prints the formatted source and exits 0, so a CI check
+  must become `sigfmt -d .` or `test -z "$(sigfmt -l .)"`. `-fix` and
+  `-diff` still work as aliases of `-w` and `-d` (`-fix -diff` still only
+  shows the diff), and a path may still end in `/...`. The driver's other
+  flags (`-V`, `-json`, `-c`, `-tags`, `-test`) are gone; `-version` prints
+  the version. The command no longer needs the Go toolchain at run time. It
+  formats every `.go` file it is given, whatever its build constraints,
+  and walks directories as `./...` does (no `vendor`, `testdata`, `.x` or
+  `_x` directories). The pre-commit hooks now run `sigfmt -d` and
+  `sigfmt -w`.
+- **Unknown plugin settings are errors.** A setting the golangci-lint plugin
+  does not know, or one whose value has the wrong type, used to be ignored
+  and the default used. It now stops golangci-lint with a message that
+  names it.
+
 ### Added
+- **Package `format`: the formatter as a library.**
+  `format.Source(src, opts)` formats the signatures of a file's text, as
+  `go/format` does for the whole file; `format.Fixes` returns the same
+  changes as text edits, one fix per signature. The package depends only on
+  the standard library. The command and the plugin are thin layers over it,
+  so they cannot disagree.
+- **gofmt-formatted files stay gofmt-formatted.** gofmt pads consecutive
+  lines into columns and keeps a body on one line only after a one-line
+  signature, so a rewritten signature used to leave the code around it for
+  gofmt to redo: a one-line body after a wrapped signature, the padding of
+  neighbouring trailing comments and struct fields. In a file that was
+  gofmt-formatted the fix now includes that respacing, with
+  `golangci-lint run --fix` as well as with `sigfmt -w`. Files that were
+  not gofmt-formatted get their signatures formatted and nothing else.
 - **Named func types are formatted.** A type declared as a func type
   (`type ParseFunc func(...) (Elem, error)`) was never checked, however long.
   It is now formatted like a function: collapsed when it fits, packed when it
@@ -35,6 +70,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   params stay on the first line when they fit there.
 
 ### Changed
+- **Rewritten after gofmt and gofumpt.** One formatter package (`format`),
+  a gofmt-style command (`cmd/sigfmt`) and a thin analyzer and plugin
+  replace the analyzer-centred layout and its six internal packages. The
+  tests follow gofmt's: `format/testdata/**/*.input` files with `.golden`
+  files next to them, each also checked for idempotence and gofmt
+  cleanliness, plus a fuzz test (`FuzzSource`). They use the standard
+  `testing` package only; testify is no longer a dependency. The command's
+  diffs come from `github.com/rogpeppe/go-internal/diff`, the diff gofmt
+  uses. The golden files are the same as before, apart from the `// want`
+  comments they no longer need.
 - **Code cleanup toward idiomatic Go.** The plugin type is unexported
   (`plugin`; `New` already returns `register.LinterPlugin`). Settings use
   `any`, the `-param-groups` flag is split with `strings.SplitSeq`, the
@@ -76,6 +121,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Results after empty params are wrapped.** With no params and no type
+  params nothing can move to another line before the results: they follow
+  `()` on the first line. A declaration or interface method whose line runs
+  past the limit that way now has its results wrapped.
+- **A one-line signature whose `(` is itself past the limit is left alone.**
+  Packing breaks lines only after the params' `(`, so wrapping a func
+  literal deep in a call could not shorten its first line, whatever the
+  number of params.
+- **A named struct or interface type written on one line is left as is.**
+  Wrapping a field inside `type T struct{ F func(...) }` gave code gofmt
+  rewrites. Unnamed one-line types were already left alone.
+- **A type split over lines is joined the way gofmt writes it.** A break
+  inside an expression (`[N *\n 4]int`) was replaced with a space, which is
+  not always gofmt's spacing.
+- **A signature inside a one-line block is left alone.** Wrapping a func
+  literal in `func (s *S) Each() { s.walk(func(n *Node) { ... }) }` made
+  gofmt spread the outer body, after which the literal fitted one line
+  again and the next run collapsed it.
+- **Padding no longer counts where gofmt removes it.** The spaces gofmt puts
+  before the bodies of aligned one-line functions, and after a string key
+  in a composite literal, go away once the signature is wrapped. Counting
+  them wrapped signatures that the next run collapsed again.
 - **A second `-fix` run no longer undoes the first in aligned blocks.** In a
   `var` block or a composite literal, gofmt pads a name to the longest one
   around it, and that padding counted against the limit. A signature pushed
@@ -128,7 +195,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `run.build-tags`. A file is now skipped only when no value of the
   unknown tags satisfies its constraint (`//go:build ignore` and
   `//go:build windows` on Linux are still skipped). Generated-file
-  detection now uses `ast.IsGenerated` from the standard library.
+  detection now uses `ast.IsGenerated` from the standard library. (Since
+  the rewrite above no file is skipped for its build constraints.)
 - **Packed signatures no longer run past `max-line-len`.** The packer did
   not count the closing `)` and the results on the last line, nor the comma
   that ends a wrapped line, so a packed line could end up several columns

@@ -1,28 +1,17 @@
-// Package sigfmt checks that multi-line function signatures are formatted
-// as compactly as the configured line limit allows.
+// Package sigfmt reports function signatures that are not formatted the
+// way sigfmt formats them, each with a fix.
 //
-// Two behaviors, one diagnostic:
+// A signature spread over several lines is collapsed to one line when the
+// line fits the limit. One that cannot fit is packed, several parameters
+// per line. Package [github.com/vsfedorenko/sigfmt/format] holds the
+// formatter itself and describes the rules; the sigfmt command applies it
+// to files the way gofmt does. This package wraps it for analysis drivers.
 //
-//   - Collapse: a multi-line signature that fits within max-line-len on a
-//     single line is collapsed to one line.
-//   - Pack: a signature that cannot fit on one line is reformatted with
-//     multiple parameters per line. Interface methods and struct fields are
-//     packed by default; a function written one parameter per line is kept
-//     as it is, and any other long layout is packed. Each kind has its own
-//     formatter in internal/format.
+// # golangci-lint
 //
-// Every finding carries a suggested fix, so drivers that support -fix
-// (the standalone CLI, golangci-lint --fix) rewrite the signature in place.
-// Comments inside a signature are never rewritten: commented signatures are
-// reported without a fix rather than losing the comment text.
-//
-// The package integrates two ways.
-//
-// # golangci-lint plugin
-//
-// sigfmt registers itself as a golangci-lint v2 module plugin via
-// github.com/golangci/plugin-module-register. Build a custom binary with
-// golangci-lint custom, listing the module in .custom-gcl.yml:
+// sigfmt registers itself as a golangci-lint module plugin. Build a
+// custom binary with `golangci-lint custom`, listing the module in
+// .custom-gcl.yml:
 //
 //	plugins:
 //	  - module: github.com/vsfedorenko/sigfmt
@@ -40,33 +29,20 @@
 //	        settings:
 //	          max-line-len: 120
 //
-// Recognized settings (all optional; defaults in parentheses):
+// The settings, all optional, with their defaults:
 //
-//	max-line-len (120)         maximum line length before multi-line is required
-//	tab-width (8)              visual width of a tab in length calculations
-//	pack-struct-fields (true)  aggressively pack function-type struct fields
-//	pack-interface-methods (true)
-//	                           aggressively pack method signatures in interfaces
-//	param-groups (none)        type groups kept on one line when packing;
-//	                           e.g. [["context.Context","error"],["io.Reader","io.Writer"]]
-//	ignore-tests (false)       skip _test.go files entirely
+//	max-line-len: 120             longest line a signature may sit on
+//	tab-width: 8                  columns a tab counts for
+//	pack-struct-fields: true      pack func-typed struct fields
+//	pack-interface-methods: true  pack interface methods
+//	param-groups: []              parameter types kept on one line, such as
+//	                              [["context.Context", "*sql.Tx"]]
+//	ignore-tests: false           skip _test.go files
 //
-// # Standalone analyzer
+// # Other drivers
 //
-// NewAnalyzer returns a standard analysis.Analyzer with the same settings
-// exposed as CLI flags. It is designed for use with
-// golang.org/x/tools/go/analysis/singlechecker.Main:
-//
-//	package main
-//
-//	import (
-//		"golang.org/x/tools/go/analysis/singlechecker"
-//
-//		"github.com/vsfedorenko/sigfmt"
-//	)
+// [NewAnalyzer] returns the same analyzer with the settings as flags, for
+// singlechecker, multichecker or `go vet -vettool`:
 //
 //	func main() { singlechecker.Main(sigfmt.NewAnalyzer()) }
-//
-// The standalone CLI and the golangci-lint plugin share one analysis
-// implementation and always report the same findings.
 package sigfmt

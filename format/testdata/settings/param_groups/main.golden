@@ -1,0 +1,60 @@
+//sigfmt -max-line-len=50 -param-groups=context.Context,*sql.Tx;context.Context
+
+package main
+
+import (
+	"context"
+	"database/sql"
+)
+
+// Too long, needs wrapping. Group [ctx, tx].
+func LongQueryFunctionWithManyArguments(
+	ctx context.Context, tx *sql.Tx,
+	query string, args ...interface{}) error {
+	return nil
+}
+
+// Too long. Group [ctx].
+func LongExecFunctionWithoutTransaction(
+	ctx context.Context,
+	query string,
+	extremelyLongArgumentName string) error {
+	return nil
+}
+
+// No match for group
+func LongNormalFunctionWithArguments(a int, b int,
+	c int) {
+}
+
+// --- Interfaces ---
+
+// Repository interface with param groups
+type Repository interface {
+	// Group [ctx, tx]
+	Create(ctx context.Context, tx *sql.Tx,
+		id int, name string) error
+
+	// Group [ctx]
+	Update(ctx context.Context,
+		data []byte) error
+
+	// No group match
+	Delete(id int, force bool) error
+}
+
+// --- Struct Fields ---
+
+// Handler struct with function fields
+type Handler struct {
+	// Group [ctx, tx]
+	OnCreate func(ctx context.Context,
+		tx *sql.Tx, data string) error
+
+	// Group [ctx]
+	OnUpdate func(ctx context.Context,
+		id int) error
+
+	// No group match
+	OnDelete func(id int, cascade bool) error
+}

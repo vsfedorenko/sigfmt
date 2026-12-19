@@ -27,7 +27,7 @@ test-coverage: ## Run tests with coverage
 .PHONY: test-update-golden
 test-update-golden: ## Update golden files
 	@echo "Updating golden files..."
-	go test . -update
+	go test ./format -run TestGolden -update
 	@echo "Golden files updated successfully!"
 
 .PHONY: test-clean
@@ -36,14 +36,14 @@ test-clean: ## Run tests without cache
 	@go test -count=1 -v ./...
 
 .PHONY: bench
-bench: ## Run benchmark suite (analyzer vs gofmt baseline)
+bench: ## Run benchmarks (format.Source next to go/format)
 	@echo "Running benchmarks..."
-	@go test -bench . -benchmem -run '^$' ./...
+	@go test -bench . -benchmem -run '^$$' ./format
 
 .PHONY: fuzz
-fuzz: ## Fuzz the analyzer for 60s (hostile-signature mutations)
-	@echo "Fuzzing analyzer..."
-	@go test -fuzz=FuzzFixInvariants -fuzztime=60s .
+fuzz: ## Fuzz the formatter for 60s
+	@echo "Fuzzing formatter..."
+	@go test ./format -run '^$$' -fuzz=FuzzSource -fuzztime=60s
 
 .PHONY: fmt
 fmt: ## Format code

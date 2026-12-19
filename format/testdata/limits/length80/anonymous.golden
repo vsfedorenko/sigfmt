@@ -1,0 +1,23 @@
+//sigfmt -max-line-len=80
+
+package length80
+
+// --- Anonymous Functions & Identifiers ---
+
+// BlankShort checks blank identifiers.
+func BlankShort(_ int, _ string) {
+}
+
+// MethodWithBlanksInterface checks blank identifiers in interface.
+type MethodWithBlanksInterface interface {
+	MethodWithBlanks(_ int, _ string, _ bool, _ float64)
+}
+
+// OuterFunction checks nested anonymous functions.
+func OuterFunction() {
+	// Anonymous function inside.
+	callback := func(a int, b int) int {
+		return a + b
+	}
+	_ = callback
+}
