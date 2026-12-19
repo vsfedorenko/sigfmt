@@ -8,11 +8,10 @@
 [![Go Report Card](https://goreportcard.com/badge/github.com/vsfedorenko/sigfmt)](https://goreportcard.com/report/github.com/vsfedorenko/sigfmt)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-`sigfmt` is a **golangci-lint plugin** and **Go function formatter** that
-automatically checks and formats function, method, and field signatures —
-enforcing consistent **code style** across your Go codebase. It collapses
+`sigfmt` is a **formatter for Go function signatures**: a command that works
+like `gofmt`, a Go library, and a **golangci-lint plugin**. It collapses
 multi-line signatures that fit on one line and packs long signatures compactly,
-keeping diffs clean and code readable.
+keeping diffs clean and code readable. It touches nothing else in a file.
 
 ## 🎯 Motivation
 
@@ -63,9 +62,11 @@ The linter analyzes:
   the name and any type params before `func` stay as written
 - **Struct and interface types written inline**: a table-test struct
   (`tests := []struct { run func(...) }`), a `var x interface { ... }`, a
-  struct nested in another struct. A type written on one line
-  (`struct{ F func() }`) is left as is, and one inside a signature is
-  formatted together with that signature
+  struct nested in another struct. One inside a signature is formatted
+  together with that signature
+- A struct or interface type written on one line (`struct{ F func() }`,
+  named or not) is left as is: gofmt keeps that form only for a short single
+  field, and wrapping the field would make it spread the whole type
 - **Generics (Go 1.18+)**: Correct handling of type parameters `[T any]`.
   Type parameters too long for the first line are wrapped onto their own
   lines
@@ -162,18 +163,12 @@ stringers) produce no diagnostics — generated code is not hand-maintained.
 There is no setting for this: it always applies, matching the behaviour of
 golangci-lint core linters.
 
-**Build-excluded files are skipped too.** A file whose build constraint
-excludes it from the current build (`//go:build ignore`, `//go:build windows`
-on Linux) is skipped even when passed directly as a file argument
-(`sigfmt gen.go`) — the same tolerance `go vet` has. Constraints are
-evaluated with the toolchain's default context, so `//go:build linux`
-and `//go:build unix` stay lintable on Linux. A tag the toolchain can't
-know about, such as `integration` or `e2e`, never excludes a file on its
-own: the file is skipped only if no choice of those tags would satisfy
-the constraint. Files the package loader already left out are never seen,
-so golangci-lint's `run.build-tags` still decides which tagged files get
-linted. Files with `//line` directives are processed
-normally: the directive text survives any suggested fix.
+**Unknown settings are errors.** A setting sigfmt does not know, or one whose
+value has the wrong type, stops golangci-lint with a message that names it, so
+a typo is not silently ignored.
+
+Files with `//line` directives are processed normally: layout goes by where
+the text really is, and the directive survives any fix.
 
 **Example `.golangci.yml`** (verified against a custom v2.12.2 binary — including
 the `param-groups` shape below):
@@ -202,9 +197,78 @@ linters:
 
 ## 💡 Usage
 
+### The `sigfmt` command
+
+`sigfmt` works like `gofmt`: the same flags, the same output, the same exit
+codes.
+
+```bash
+go install github.com/vsfedorenko/sigfmt/cmd/sigfmt@latest
+```
+
+Release builds are published for `linux`, `darwin` and `windows` on
+`amd64`/`arm64` on the [releases page](https://github.com/vsfedorenko/sigfmt/releases),
+and the repository doubles as a Homebrew tap:
+
+```bash
+brew tap vsfedorenko/sigfmt https://github.com/vsfedorenko/sigfmt
+brew install vsfedorenko/sigfmt/sigfmt
+```
+
+Then run it on files or directories:
+
+```bash
+# List the files whose signatures would change
+sigfmt -l .
+
+# Rewrite them in place
+sigfmt -w .
+
+# Show what would change as a diff; exits 1 when there is one (use this in CI)
+sigfmt -d .
+
+# Format standard input to standard output (editors)
+sigfmt < file.go
+
+# With options
+sigfmt -l -max-line-len 100 -tab-width 4 .
+sigfmt -w -param-groups "context.Context,*sql.Tx;io.Reader,io.Writer" .
+```
+
+Given a directory, `sigfmt` formats the `.go` files of the whole tree. Like the
+go command's `./...`, it skips `vendor` and `testdata` directories and those
+whose names begin with `.` or `_`, unless you name them on the command line.
+Without `-l`, `-w` or `-d` it prints the formatted source to standard output.
+
+| Flag | Default | Description |
+|---|---|---|
+| `-l` | | List the files whose formatting differs from sigfmt's |
+| `-w` | | Write the result to the source file instead of standard output |
+| `-d` | | Display diffs instead of rewriting files; exit status 1 if any file differs |
+| `-max-line-len` | `120` | Longest line a signature may sit on |
+| `-tab-width` | `8` | Columns a tab counts for |
+| `-pack-struct-fields` | `true` | Pack func-typed struct fields that do not fit one line |
+| `-pack-interface-methods` | `true` | Pack interface methods that do not fit one line |
+| `-param-groups` | _(none)_ | Parameter types kept together on one line: groups separated by `;`, types by `,` |
+| `-ignore-tests` | `false` | Skip `_test.go` files |
+| `-version` | | Print the version and exit |
+
+The exit status is 0 on success, 1 when `-d` found a difference and 2 when a
+file could not be read, parsed or written.
+
+> **Coming from sigfmt 1.5?** The command used to be built on the `go vet`
+> driver: `sigfmt ./...` printed diagnostics and exited 3. It now follows
+> gofmt instead. `-fix` and `-diff` still work as aliases of `-w` and `-d`
+> (and `-fix -diff` still only shows the diff), and `./...` still names the
+> tree. What changed: a bare `sigfmt path` prints the formatted source and
+> exits 0, so a check in CI should be `sigfmt -d .` or
+> `test -z "$(sigfmt -l .)"`. The command no longer needs the Go toolchain at
+> run time, and formats every `.go` file it is given whatever its build
+> constraints.
+
 ### As a golangci-lint plugin
 
-To run the linter, use your custom binary:
+Build the custom binary (see [Installation](#-installation)), then:
 
 ```bash
 # Run analysis
@@ -214,56 +278,27 @@ To run the linter, use your custom binary:
 ./custom-gcl run --fix
 ```
 
-### Standalone CLI
+Each signature sigfmt would rewrite is reported as
+`Signature can be formatted more compactly`, on the line where the signature
+closes, with the rewrite as the fix `Format signature`.
 
-The `sigfmt` binary can also be used directly without golangci-lint. Release
-builds are published for `linux`, `darwin`, and `windows` on `amd64`/`arm64`:
+### As a library
 
-```bash
-# From a release archive (see https://github.com/vsfedorenko/sigfmt/releases)
-curl -sSL https://github.com/vsfedorenko/sigfmt/releases/latest/download/sigfmt_linux_amd64.tar.gz | tar xz
-sudo install sigfmt /usr/local/bin/
+Package [`format`](https://pkg.go.dev/github.com/vsfedorenko/sigfmt/format)
+is the formatter itself. It depends only on the standard library and mirrors
+`go/format`:
 
-# Or build from source (any Go >= 1.26 toolchain)
-go install github.com/vsfedorenko/sigfmt/cmd/sigfmt@latest
+```go
+import "github.com/vsfedorenko/sigfmt/format"
+
+out, err := format.Source(src, format.DefaultOptions())
 ```
 
-#### Homebrew (macOS / Linux)
+`format.Fixes` returns the same changes as text edits, one fix per signature,
+for analyzers and editors. `sigfmt.NewAnalyzer()` wraps it as a standard
+`analysis.Analyzer` for `singlechecker`, `multichecker` or `go vet -vettool`.
 
-The repository doubles as a Homebrew tap — the formula installs the
-prebuilt release binary:
-
-```bash
-brew tap vsfedorenko/sigfmt https://github.com/vsfedorenko/sigfmt
-brew install vsfedorenko/sigfmt/sigfmt
-```
-
-The formula declares `go` as a test-only dependency: the analyzer shells
-out to the `go` toolchain at runtime even in single-file mode, but your
-own project toolchain is used for real runs. Updates land automatically:
-every release regenerates `Formula/sigfmt.rb` from the published
-checksums and commits it to `main`.
-
-Then run it on your project:
-
-```bash
-# Run analysis on a package
-sigfmt ./...
-
-# Automatically fix issues in-place
-sigfmt -fix ./...
-
-# Preview the changes a -fix would make, without writing anything
-sigfmt -diff ./...
-
-# With custom settings
-sigfmt -max-line-len 100 -tab-width 4 ./...
-
-# With parameter groups
-sigfmt -param-groups "context.Context,error;io.Reader,io.Writer" ./...
-```
-
-#### Pre-commit integration
+### Pre-commit integration
 
 The repo ships [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml). Add to your
 `.pre-commit-config.yaml`:
@@ -273,29 +308,15 @@ repos:
   - repo: https://github.com/vsfedorenko/sigfmt
     rev: v1.5.3  # use the latest released tag
     hooks:
-      - id: sigfmt        # check only, blocks the commit on violations
+      - id: sigfmt        # check only: shows the diff and blocks the commit
       - id: sigfmt-fix    # manual stage: pre-commit run --hook-stage manual sigfmt-fix
 ```
 
-Available CLI flags:
+### Editor integration
 
-| Flag | Default | Description |
-|---|---|---|
-| `-max-line-len` | `120` | Maximum line length before multi-line signatures are required |
-| `-tab-width` | `8` | Visual width of a tab character for length calculations |
-| `-pack-struct-fields` | `true` | Aggressively pack function-type struct fields |
-| `-pack-interface-methods` | `true` | Aggressively pack method signatures in interfaces |
-| `-param-groups` | _(none)_ | Semicolon-separated parameter type groups (e.g. `"context.Context,error;io.Reader,io.Writer"`) |
-| `-fix` | `false` | Apply suggested fixes automatically (provided by `singlechecker`) |
-| `-diff` | `false` | Preview fixes as a unified diff without applying them. Works standalone (`sigfmt -diff ./...`, like `gofmt -d`) or combined with `-fix`; a lone `-diff` is promoted to `-fix -diff` by the sigfmt entry point |
-| `-V` | _(version)_ | Print analyzer version and exit |
-
-#### Editor integration
-
-The standalone CLI edits a single file in place (`sigfmt -fix file.go`), which
-makes format-on-save easy to wire up. sigfmt is not a language server, and
-gopls does not run third-party analyzers, so the pattern is always the same:
-invoke the binary on the saved file and reload the buffer.
+`sigfmt` reads standard input and writes standard output, so it plugs into
+anything that can run a formatter. It can also rewrite the saved file
+(`sigfmt -w file.go`).
 
 **VS Code** — with the
 [Run on Save](https://marketplace.visualstudio.com/items?itemName=emeraldwalk.RunOnSave)
@@ -307,7 +328,7 @@ extension, append to `settings.json`:
     "commands": [
       {
         "match": "\\.go$",
-        "cmd": "sigfmt -fix '${file}'"
+        "cmd": "sigfmt -w '${file}'"
       }
     ]
   }
@@ -317,11 +338,11 @@ extension, append to `settings.json`:
 **Neovim** — format the current buffer on save:
 
 ```lua
-vim.api.nvim_create_autocmd("BufWritePre", {
+vim.api.nvim_create_autocmd("BufWritePost", {
   pattern = "*.go",
   callback = function(args)
-    -- sigfmt -fix edits the file in place; reload it into the buffer.
-    vim.fn.system({ "sigfmt", "-fix", vim.api.nvim_buf_get_name(args.buf) })
+    -- sigfmt -w edits the file in place; reload it into the buffer.
+    vim.fn.system({ "sigfmt", "-w", vim.api.nvim_buf_get_name(args.buf) })
     vim.cmd("edit!")
   end,
 })
@@ -329,23 +350,21 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 
 **Other editors** — if your editor cannot run a command on save, use the
 pre-commit hooks above: `sigfmt-fix` on the manual stage
-(`pre-commit run --hook-stage manual sigfmt-fix`) applies the same fixes
+(`pre-commit run --hook-stage manual sigfmt-fix`) applies the same changes
 before every commit.
 
 ## 🧠 How It Works
 
-`sigfmt` parses each file (no type information) and hands every signature to
-the formatter for its kind:
+`sigfmt` parses each file (no type information) and formats every signature by
+the rule for its kind:
 
-| Formatter | Covers | When the signature doesn't fit on one line |
+| Kind | Covers | When the signature doesn't fit on one line |
 |---|---|---|
 | **Functions** | declarations, methods, function literals | keeps a one-parameter-per-line layout; repacks any other layout |
 | **Interface methods** | methods of interfaces declared with `type` | packs parameters (`pack-interface-methods`, on by default) |
 | **Struct fields** | function-typed fields of structs declared with `type` | packs parameters (`pack-struct-fields`, on by default); counts the struct tag |
 
-All three share the same two steps, the same comment and no-op guards, and the
-same messages: the diagnostic is `"Signature can be formatted more compactly"`
-and the suggested fix is `"Format signature"`.
+All three share the same two steps and the same guards.
 
 #### 1. Collapse
 **Goal:** Maximize compactness for short signatures.
@@ -440,16 +459,13 @@ param-groups:
 #### Comment Preservation
 
 Signatures containing comments (`//` or `/* */`) inside the rewritten range
-are **left untouched**: the renderer rebuilds signatures from the AST, and a
-rewrite would silently drop those comments. Doc comments above a signature
-are outside the rewrite range and never affected — such signatures are
-formatted normally. This invariant is enforced by a black-box test
-(`TestCommentPreservationZeroLoss`) over a corpus of commented signatures in
-unusual positions: applying all suggested fixes must lose zero comments and
-keep the file parseable.
+are **left untouched**: a signature's new text is built from the syntax tree,
+and a rewrite would silently drop those comments. Doc comments above a
+signature are outside the rewrite range and never affected — such signatures
+are formatted normally. The fuzz test checks on every input that formatting
+loses no comment.
 
-A signature whose formatted text equals what is already there (ignoring the
-indentation of its first line) gets no diagnostic.
+A signature whose formatted text equals what is already there is not touched.
 
 A signature that holds a struct or interface literal gofmt always keeps on
 several lines (two or more fields or methods, a tag, or one entry over gofmt's
@@ -457,13 +473,54 @@ several lines (two or more fields or methods, a tag, or one entry over gofmt's
 line, and gofmt would undo the fix. Smaller literals collapse the gofmt way,
 for example `cfg struct{ A int }`.
 
+A signature inside a block written on one line, such as a func literal in
+`func (s *S) Each() { s.walk(func(n *Node) { n.seen = true }) }`, is left
+alone too: wrapping it would make gofmt spread the block, which moves
+everything on the line.
+
+#### gofmt-Formatted Files Stay gofmt-Formatted
+gofmt lays code out by its surroundings. It pads consecutive lines into
+columns (trailing comments, struct field types, the bodies of one-line
+functions), and keeps a body on one line only after a one-line signature. So
+once a signature is rewritten, gofmt would respace the code around it. In a
+file that was gofmt-formatted, sigfmt does that itself, so the result needs no
+gofmt run, whether it comes from `sigfmt -w` or from
+`golangci-lint run --fix`:
+
+```go
+// Before (gofmt-formatted)
+type T struct {
+	Name string                                               // the name
+	Runs func(firstArgument string, secondArgument int) error // the runner
+}
+
+func Alpha(firstArgument string, secondArgument int) error { return nil }
+
+// After (max-line-len 40)
+type T struct {
+	Name string // the name
+	Runs func(firstArgument string,
+		secondArgument int,
+	) error // the runner
+}
+
+func Alpha(firstArgument string,
+	secondArgument int) error {
+	return nil
+}
+```
+
+Only spacing changes outside the signatures, and only in files gofmt already
+keeps as they are: sigfmt never formats code it did not touch.
+
 #### Width Calculation
 The linter measures the whole line the signature sits on, considering:
 - Tab expansion (`tab-width`, default 8)
 - Code before the signature on its first line, such as `handler := ` before a
   function literal or the call it is passed to
 - Code after the signature on its last line: a function body's ` {`, a struct
-  tag, the `)` closing a call. A trailing comment does not count. A signature
+  tag, the `)` closing a call. A trailing comment does not count, nor does
+  the padding gofmt puts before the bodies of aligned one-line functions. A signature
   already on one line that fits up to its last character is left alone even if
   a one-line body after it runs past the limit; a body's ` {` with nothing
   after it always counts, since it cannot leave the signature's line
@@ -826,7 +883,8 @@ are wrapped the same way: `(` ends the line, the results are packed on
 indented lines, and `)` closes them on the signature's indent. Only the
 body's ` {` counts after them, since gofmt moves a one-line body to its own
 lines once the signature spans several. Results you already wrapped are kept
-wrapped.
+wrapped. With no params, a declaration's results follow `()` on its first
+line, so they are wrapped as soon as that line runs past the limit.
 ```diff
 - func Load(path string, mode int) (configurationByName map[string]string, warningsSeenWhileLoading []string, loadedFromPathOnDisk string, err error) {
 + func Load(path string, mode int) (
@@ -1043,7 +1101,6 @@ when to reach for each.
 | Shortens non-signature long lines | ❌ | ❌ | ✅ | ❌ |
 | Enforces block cuddling / blank lines | ❌ | ❌ | ❌ | ✅ |
 | `golangci-lint` plugin with `--fix` | ✅ | ✅ | ✅ | ✅ |
-| Suggested fixes (diagnostics + autofix) | ✅ | ✅ | ✅ (rewrites files) | ✅ |
 
 ### When to use sigfmt
 
@@ -1071,32 +1128,28 @@ when to reach for each.
 
 ## ⚡ Performance
 
-- **Fast**: Does not require type loading (`register.LoadModeSyntax`). AST-only analysis, no type information.
-- **Parallel**: Supports parallel execution via `golangci-lint`.
+- **Fast**: syntax only, no type loading (`register.LoadModeSyntax`). A
+  signature already in shape costs one comparison of its text.
+- **Parallel**: golangci-lint runs the analyzer on packages in parallel.
 
-### Benchmark suite
+### Benchmarks
 
-`go test -bench . -benchmem` (or `make bench`) measures the analyzer through its
-public API on a deterministic generated corpus — 12 files × 40 signatures,
-cycling collapsible / packable / interface / struct-field shapes. Every corpus
-file is guarded to be a `gofmt` fixed point, so runs are comparable.
+`make bench` (`go test ./format -bench . -benchmem`) formats the 18 files of
+`format/testdata/features` (26 KB) with `format.Source`,
+parsing included, next to `go/format` on the same files for scale.
 
-Measured numbers, Go 1.27 / linux-amd64 (4 vCPU), medians of 3 × 5s runs:
+Measured on Go 1.27 / linux-amd64 (4 vCPU):
 
-| Benchmark                        | Profile      | Time/op   | Allocs/op |
-|----------------------------------|--------------|-----------|-----------|
-| `BenchmarkAnalyzer`              | violations   | ~1.9 ms   | ~16.0 k   |
-| `BenchmarkAnalyzer`              | clean        | ~0.66 ms  | ~5.3 k    |
-| `BenchmarkSigfmtWithParse`       | violations   | ~5.6 ms   | ~46.2 k   |
-| `BenchmarkSigfmtWithParse`       | clean        | ~2.9 ms   | ~28.4 k   |
-| `BenchmarkGofmtBaseline` (gofmt) | violations   | ~6.7 ms   | ~29.8 k   |
-| `BenchmarkGofmtBaseline` (gofmt) | clean        | ~5.0 ms   | ~24.3 k   |
+| Benchmark | Files | Time/op | Allocs/op |
+|---|---|---|---|
+| `BenchmarkSource/formatted` | already in shape | ~0.95 ms | ~10 k |
+| `BenchmarkSource/unformatted` | every file needs fixes | ~4.5 ms | ~34 k |
+| `BenchmarkGofmt` | already in shape | ~1.6 ms | ~12 k |
 
-Including parsing, sigfmt now runs at **~0.85× gofmt on unformatted code** and
-**~0.6× on already-clean code**, inside the original <2× target. The analysis
-itself costs ~4µs per signature (1.9 ms for 480 signatures), which is
-negligible next to package loading in a real golangci-lint run. Numbers depend
-on the machine, so compare runs on the same host.
+A file with nothing to fix, the usual case, costs about **0.6× a gofmt run**.
+A file with fixes costs about three: its own pass plus the two gofmt runs that
+keep the result gofmt-formatted. Numbers depend on the machine, so compare
+runs on the same host.
 
 ## 🤔 FAQ
 
@@ -1112,7 +1165,8 @@ functions. It still collapses the function when it fits on one line. Interface
 methods and struct fields are packed instead, unless you turn packing off.
 
 **How to handle special cases?**
-Use `//nolint:sigfmt` to ignore specific functions.
+With golangci-lint, use `//nolint:sigfmt` to ignore specific functions. A
+comment inside a signature also keeps it as written, with any driver.
 
 ## 💻 Development
 
@@ -1121,9 +1175,9 @@ The project uses `Makefile` for common development tasks:
 *   `make test`: Run all tests.
 *   `make test-race`: Run tests with the race detector.
 *   `make test-coverage`: Generate a test coverage report.
-*   `make test-update-golden`: Update golden files (use when diagnostic messages or expected fixes change).
-*   `make bench`: Run the benchmark suite (see [Performance](#-performance)).
-*   `make fuzz`: Fuzz the analyzer for 60s over hostile signatures (see below).
+*   `make test-update-golden`: Rewrite the golden files from the current output.
+*   `make bench`: Run the benchmarks (see [Performance](#-performance)).
+*   `make fuzz`: Fuzz the formatter for 60s (see below).
 *   `make fmt`: Format Go code.
 *   `make vet`: Run `go vet`.
 *   `make lint`: Run linters.
@@ -1134,47 +1188,56 @@ The project uses `Makefile` for common development tasks:
 
 ### Code Layout
 
-*   `linter.go`: the analyzer. It walks the syntax tree and sends each
-    signature to the formatter for its kind.
-*   `internal/astinfo`: turns AST nodes into signatures (head, one-line text,
-    positions).
-*   `internal/format`: one formatter per kind of signature (`Func`,
-    `InterfaceMethod`, `StructField`). They share the collapse and pack steps
-    (`formatter.go`, `pack.go`) and the comment and no-op guards.
-*   `internal/render`: renders AST nodes to text without `go/printer`.
-*   `cmd/sigfmt`: the standalone CLI.
+The layout follows gofmt and gofumpt: one formatter package, and thin front
+ends over it.
+
+*   `format/`: the formatter, standard library only. `format.go` has the API
+    (`Source`, `Fixes`, `Options`); `signature.go` finds the signatures of a
+    file; `layout.go` decides between one line, packed lines and leaving a
+    signature alone; `pack.go` packs; `print.go` writes types on one line;
+    `source.go` reads the text around a signature; `gofmt.go` keeps
+    gofmt-formatted files gofmt-formatted.
+*   `cmd/sigfmt/`: the command, modelled on `cmd/gofmt`.
+*   `analyzer.go`, `plugin.go`: the `analysis.Analyzer` and the golangci-lint
+    module plugin. Both only turn `format.Fixes` into diagnostics.
+*   `internal/flags/`: the option flags shared by the command, the analyzer
+    and the tests.
+
+### Tests
+
+*   `format/testdata/**/*.input` and `.golden`: each input is formatted and
+    compared with its golden file, as in gofmt's own tests. The first line of
+    an input may give flags: `//sigfmt -max-line-len=80`. Every case is also
+    checked for what must always hold: the result parses, formatting it again
+    changes nothing, a gofmt-formatted input stays gofmt-formatted, and
+    `Fixes` agrees with `Source`.
+*   `format/*_test.go`: table tests for the layout rules and the helpers.
+*   `testdata/src/`: packages run through `analysistest`, with `// want`
+    comments for the diagnostics.
+*   `cmd/sigfmt/main_test.go`: the command, flag by flag.
+*   `example/`: an end-to-end test that builds a custom golangci-lint binary.
 
 ### Fuzzing
 
-The analyzer ships a native Go fuzzing harness, `FuzzFixInvariants`
-(`fuzz_test.go`). It mutates hostile signatures and asserts the three
-invariants the glitch corpus pins, on every input that parses:
-
-1. the applied fix output still parses,
-2. gofmt-clean input stays gofmt-clean (a signature formatter must never
-   break formatting — making unformatted files formatted is gofmt's job),
-3. a second pass proposes nothing (idempotence).
+`FuzzSource` (`format/fuzz_test.go`) checks the same invariants on any input
+that parses, at two line limits, and that no comment is lost.
 
 ```bash
-make fuzz                                # 60-second campaign
-go test -fuzz=FuzzFixInvariants -fuzztime=10m   # longer campaign
-go test -run=FuzzFixInvariants           # replay seeds + committed crashers
+make fuzz                                       # 60-second campaign
+go test ./format -fuzz=FuzzSource -fuzztime=10m # longer campaign
+go test ./format -run=FuzzSource                # replay seeds and saved failures
 ```
 
 Inputs that make an invariant fail are written to
-`testdata/fuzz/FuzzFixInvariants/` and must be committed together with the
-fix — they become permanent regression cases. The seed corpus is derived
-from the glitch corpus (extreme parameter counts, nested generics,
-pointer-of-pointer types, variadic func chains).
+`format/testdata/fuzz/FuzzSource/` and must be committed together with the
+fix: they become permanent regression cases.
 
-### Updating Diagnostic Messages
+### Changing the Output
 
-When updating diagnostic messages or changing the expected output of the linter, follow these steps:
-1.  Update the message constants in `internal/format/formatter.go` (`DiagnosticMessage`, `FixMessage`); the analyzer description is in `linter.go`.
-2.  Run tests (`make test`). They will likely fail, indicating where the messages need to be updated.
-3.  Update diagnostic messages in test files: `find testdata/src -name "*.go" -exec sed -i '' 's/OLD_MESSAGE/NEW_MESSAGE/g' {} \;` (replace `OLD_MESSAGE` and `NEW_MESSAGE` accordingly).
-4.  Update golden files: `make test-update-golden`
-5.  Verify all tests pass: `make test`
+1.  Change the code in `format/`.
+2.  Run `make test`: the golden tests show what changed.
+3.  When the new output is what you want, run `make test-update-golden` and
+    review the diff of the `.golden` files.
 
 ## ❤️ Community & Acknowledgements
 

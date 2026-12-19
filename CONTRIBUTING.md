@@ -14,7 +14,7 @@ the basics of getting set up and the expectations for contributions.
 
 The full project context for AI assistants and contributors is documented in
 [`CLAUDE.md`](./CLAUDE.md). It covers the architecture, core logic, and testing
-workflow. Read it first if you plan to change the linter logic.
+workflow. Read it first if you plan to change the formatter.
 
 ## Building & Testing
 
@@ -28,7 +28,7 @@ Common tasks are provided via the `Makefile`:
 | `make test-update-golden`   | Regenerate `.golden` expected files      |
 | `make test-clean`           | Run tests without cache                  |
 | `make bench`                | Run the benchmark suite                  |
-| `make fuzz`                 | Fuzz the analyzer for 60s                |
+| `make fuzz`                 | Fuzz the formatter for 60s               |
 | `make fmt`                  | Format code (`gofmt -s`)                 |
 | `make lint`                 | Run `golangci-lint`                      |
 | `make vet`                  | Run `go vet`                             |
@@ -36,15 +36,14 @@ Common tasks are provided via the `Makefile`:
 
 ## Golden Files Workflow
 
-sigfmt uses the [`analysistest`](https://pkg.go.dev/golang.org/x/tools/go/analysis/analysistest)
-framework with `.golden` files to verify diagnostic output. Tests live under
-`testdata/src/{features,limits,settings}`.
+The formatter is tested the way gofmt is: every `format/testdata/**/*.input`
+file is formatted and compared with the `.golden` file next to it. The first
+line of an input may give flags, for example `//sigfmt -max-line-len=80`.
 
-When you change linter behavior:
+When you change the output:
 
-1. Modify the relevant `testdata/.../*.go` files and their `// want "..."`
-   expectations.
-2. Regenerate expected output:
+1. Add or change an `.input` file under `format/testdata/`.
+2. Regenerate the expected output:
 
    ```bash
    make test-update-golden
@@ -58,17 +57,22 @@ When you change linter behavior:
    make test
    ```
 
+The analyzer and the golangci-lint plugin are tested with
+[`analysistest`](https://pkg.go.dev/golang.org/x/tools/go/analysis/analysistest)
+on the packages under `testdata/src/`, which carry `// want "..."` comments.
+
 ## Code Style
 
 - Run `gofmt -s -w .` (or `make fmt`) before committing.
 - Keep comments in English.
-- Use constants for user-facing strings (see `internal/format/formatter.go`).
-- Minimize allocations; the linter should stay fast.
+- Tests use the standard `testing` package, table-driven.
+- Keep `format/` free of dependencies outside the standard library.
+- Minimize allocations; the formatter should stay fast.
 
 ## Pull Requests
 
 1. Ensure `make test` passes locally.
-2. Update `.golden` files if you changed linter output (see above).
+2. Update `.golden` files if you changed the output (see above).
 3. Verify `gofmt -s -l .` produces no output (code is formatted).
 4. Add tests for new behavior.
 5. Keep commits focused; use clear commit messages.

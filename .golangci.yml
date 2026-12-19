@@ -52,7 +52,9 @@ linters:
       ignore-tests: true
     gosec:
       excludes:
-        - G304 # file inclusion via variable: the analyzer walks user paths by design
+        - G304 # file inclusion via variable: the command reads the paths it is given
+        - G703 # path from an argument: the command writes the files it is given
+        - G122 # file read while walking a tree: the tree is the user's own
         - G301 # directory permissions: test fixtures only
         - G306 # file permissions: test fixtures only
   exclusions:

@@ -14,7 +14,7 @@
 
 - [ ] I have run `make test` and all tests pass.
 - [ ] I have added or updated tests for my changes.
-- [ ] If I changed linter output, I ran `make test-update-golden` and reviewed
+- [ ] If I changed the output, I ran `make test-update-golden` and reviewed
       the `.golden` file diffs.
 - [ ] I have run `gofmt -s -l .` and there is no output (code is formatted).
 - [ ] I have run `go vet ./...` with no issues.

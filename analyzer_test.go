@@ -1,118 +1,58 @@
-package sigfmt
+package sigfmt_test
 
 import (
+	"flag"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
+	"golang.org/x/tools/go/analysis/analysistest"
+
+	"github.com/vsfedorenko/sigfmt"
 )
 
-func TestParseParamGroupsFlag(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  [][]string
-	}{
-		{
-			name:  "empty string returns nil",
-			input: "",
-			want:  nil,
-		},
-		{
-			name:  "whitespace-only returns nil",
-			input: "   ",
-			want:  nil,
-		},
-		{
-			name:  "single group single type",
-			input: "context.Context",
-			want:  [][]string{{"context.Context"}},
-		},
-		{
-			name:  "single group multiple types",
-			input: "context.Context,error",
-			want:  [][]string{{"context.Context", "error"}},
-		},
-		{
-			name:  "multiple groups",
-			input: "context.Context,error;io.Reader,io.Writer",
-			want: [][]string{
-				{"context.Context", "error"},
-				{"io.Reader", "io.Writer"},
-			},
-		},
-		{
-			name:  "groups with whitespace are trimmed",
-			input: " context.Context , error ; io.Reader , io.Writer ",
-			want: [][]string{
-				{"context.Context", "error"},
-				{"io.Reader", "io.Writer"},
-			},
-		},
-		{
-			name:  "trailing semicolon ignored",
-			input: "a,b;",
-			want:  [][]string{{"a", "b"}},
-		},
-		{
-			name:  "trailing comma in group ignored",
-			input: "a,b,",
-			want:  [][]string{{"a", "b"}},
-		},
-		{
-			name:  "empty groups skipped",
-			input: ";;a,b;;",
-			want:  [][]string{{"a", "b"}},
-		},
-		{
-			name:  "single type per group across many groups",
-			input: "int;string;bool",
-			want: [][]string{
-				{"int"},
-				{"string"},
-				{"bool"},
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := parseParamGroupsFlag(tt.input)
-			assert.True(t, equalGroups(got, tt.want), "parseParamGroupsFlag(%q) = %v, want %v", tt.input, got, tt.want)
-		})
-	}
+// TestAnalyzer runs the analyzer the way a driver does: the diagnostics
+// must sit where the `// want` comments of testdata/src/a expect them, and
+// the fixes must turn each file into its .golden.
+func TestAnalyzer(t *testing.T) {
+	analysistest.RunWithSuggestedFixes(t, analysistest.TestData(), sigfmt.NewAnalyzer(), "a")
 }
 
-func TestNewAnalyzerFlags(t *testing.T) {
-	a := NewAnalyzer()
-
-	// Verify all expected flags are registered.
-	expectedFlags := []string{
-		"max-line-len",
-		"tab-width",
-		"pack-struct-fields",
-		"pack-interface-methods",
-		"param-groups",
+func TestAnalyzerIgnoreTests(t *testing.T) {
+	a := sigfmt.NewAnalyzer()
+	if err := a.Flags.Set("ignore-tests", "true"); err != nil {
+		t.Fatal(err)
 	}
-	for _, name := range expectedFlags {
-		assert.NotNil(t, a.Flags.Lookup(name), "Analyzer.Flags missing flag: %s", name)
-	}
+	// main_test.go has signatures to fix and no `// want` comment.
+	analysistest.RunWithSuggestedFixes(t, analysistest.TestData(), a, "ignoretests")
 }
 
-// equalGroups compares two [][]string for deep equality, treating nil and
-// empty slice as equivalent.
-func equalGroups(a, b [][]string) bool {
-	if len(a) != len(b) {
-		return false
+func TestAnalyzerFlags(t *testing.T) {
+	want := map[string]string{
+		"max-line-len":           "120",
+		"tab-width":              "8",
+		"pack-struct-fields":     "true",
+		"pack-interface-methods": "true",
+		"param-groups":           "",
+		"ignore-tests":           "false",
 	}
-	for i := range a {
-		if len(a[i]) != len(b[i]) {
-			return false
+	a := sigfmt.NewAnalyzer()
+	a.Flags.VisitAll(func(f *flag.Flag) {
+		def, ok := want[f.Name]
+		if !ok {
+			t.Errorf("unexpected flag -%s", f.Name)
+		} else if f.DefValue != def {
+			t.Errorf("-%s defaults to %q, want %q", f.Name, f.DefValue, def)
 		}
-		for j := range a[i] {
-			if a[i][j] != b[i][j] {
-				return false
-			}
-		}
+		delete(want, f.Name)
+	})
+	for name := range want {
+		t.Errorf("flag -%s is missing", name)
 	}
-	return true
+
+	// Each analyzer has flags of its own.
+	if err := a.Flags.Set("max-line-len", "80"); err != nil {
+		t.Fatal(err)
+	}
+	if got := sigfmt.NewAnalyzer().Flags.Lookup("max-line-len").Value.String(); got != "120" {
+		t.Errorf("a new analyzer has -max-line-len=%s, want 120", got)
+	}
 }

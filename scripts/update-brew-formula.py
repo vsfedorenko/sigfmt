@@ -28,10 +28,7 @@ FORMULA_TEMPLATE = '''class Sigfmt < Formula
   version "{version}"
   license "MIT"
 
-  # Prebuilt release archives per platform (no bottles). The analyzer
-  # shells out to the go toolchain at runtime even in single-file mode,
-  # so go is declared as a test dependency for `brew test`.
-  depends_on "go" => :test
+  # Prebuilt release archives per platform (no bottles).
 
   on_macos do
     if Hardware::CPU.intel?
@@ -70,10 +67,9 @@ FORMULA_TEMPLATE = '''class Sigfmt < Formula
       \\treturn a + b
       }
     EOS
-    # File-argument mode runs without a go.mod; exit 3 = diagnostics found
-    # (verified against a published linux/amd64 release archive).
-    assert_includes shell_output("#{bin}/sigfmt #{testpath}/sample.go", 3),
-                    "formatted more compactly"
+    # Like gofmt: -l lists the files whose signatures would change.
+    assert_includes shell_output("#{bin}/sigfmt -l #{testpath}/sample.go"),
+                    "sample.go"
   end
 end
 '''

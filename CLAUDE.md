@@ -3,8 +3,11 @@
 **Context & Guidelines for AI Assistants**
 
 ## Project: `sigfmt`
-- **Type:** `golangci-lint` plugin (Go 1.26+).
-- **Goal:** Check/format function signatures (declarations, methods, literals, interfaces, struct fields).
+- **Type:** formatter for Go function signatures (Go 1.26+): a gofmt-style
+  command, a library and a `golangci-lint` plugin.
+- **Goal:** format signatures of functions, methods, literals, named func
+  types, interface methods and func-typed struct fields. Nothing else in a
+  file is touched.
 
 ## Core Logic
 1.  **Collapse:** If a multi-line signature fits `max-line-len` -> collapse to one line.
@@ -14,32 +17,43 @@
       `param-groups` is set.
     - **Interface methods / struct fields:** packed when `pack-interface-methods` /
       `pack-struct-fields` is on (default); otherwise handled like funcs.
-- *Diag:* "Signature can be formatted more compactly", *Fix:* "Format signature"
-  (constants in `internal/format/formatter.go`).
+3.  **gofmt:** in a gofmt-formatted file the result stays gofmt-formatted:
+    the spacing gofmt changes around a rewritten signature is part of the fix.
 
 ## Architecture
-- **`linter.go`**: AST-based, syntax-only (fast). Custom rendering (no `go/printer`).
-  Picks a formatter per kind of signature.
-- **`internal/format`**: one formatter per kind — `Func` (declarations and
-  literals), `InterfaceMethod`, `StructField` — sharing collapse, packing
-  (`pack.go`) and the comment/no-op guards (`formatter.go`).
-- **`linter_test.go`**: `analysistest` framework. Tests use `// want "msg"` and `.golden` files.
+Modelled on gofmt / gofumpt: one formatter package, thin front ends.
+- **`format/`** (standard library only): `Source(src, opts)` and
+  `Fixes(fset, file, src, opts)`. `signature.go` finds signatures,
+  `layout.go` decides (one line / packed / keep), `pack.go` packs, `print.go`
+  writes types on one line, `source.go` reads the line around a signature,
+  `gofmt.go` folds gofmt's respacing into the fixes.
+- **`cmd/sigfmt/`**: the command, like `cmd/gofmt` (`-l`, `-w`, `-d`, stdin).
+- **`analyzer.go`, `plugin.go`**: `NewAnalyzer()` and the golangci-lint module
+  plugin `New()`. Both only report `format.Fixes`. *Diag:* "Signature can be
+  formatted more compactly", *Fix:* "Format signature" (constants in
+  `analyzer.go`).
+- **`internal/flags/`**: the option flags shared by command, analyzer and tests.
 
 ## Configuration
-Passed to `New()`. Defaults: `max-line-len: 120`, `tab-width: 8`, `pack-struct-fields: true`, `pack-interface-methods: true`, `ignore-tests: false`, `param-groups: []`. The CLI (`cmd/sigfmt`) takes the same settings as flags.
+`format.Options`. Defaults: `max-line-len: 120`, `tab-width: 8`,
+`pack-struct-fields: true`, `pack-interface-methods: true`, `param-groups: []`;
+plus `ignore-tests: false` in the analyzer and the command. Same names as
+golangci-lint settings and as flags.
 
 ## Testing & Workflow
-- **Asserts:** testify (`assert`/`require`).
-- **Dir:** `testdata/src/{features,limits,settings}`.
-- **Run:** `make test` (or `go test ./...`).
-- **Update Diagnostics:**
-    1. Modify the constants in `internal/format/formatter.go`.
-    2. Update test files (`.go`) and expectations (`.golden`).
-    3. Run `make test-update-golden`.
+- **Asserts:** the standard `testing` package only, table-driven.
+- **Golden tests:** `format/testdata/**/*.input` -> `.golden`; flags on the
+  first line of an input (`//sigfmt -max-line-len=80`). Every case is also
+  checked for idempotence, gofmt-cleanliness and `Fixes` == `Source`.
+- **Analyzer tests:** `testdata/src/` via `analysistest` (`// want "msg"`).
+- **Run:** `make test` (or `go test ./...`). Fuzz: `make fuzz`.
+- **Changing output:** edit `format/`, run `make test`, then
+  `make test-update-golden` and review the `.golden` diff.
 - **CI/CD:** GitHub Actions for tests (`ci.yml`), releases (`release.yml`), dependencies (`dependabot.yml`).
 
 ## Guidelines
 1.  **Tests:** Run `make test` after changes.
-2.  **Golden Files:** Sync `.go` comments and `.golden` content when changing logic.
-3.  **Style:** English comments, constants for strings.
+2.  **Golden Files:** review `.golden` diffs; they are the spec.
+3.  **Style:** English comments; idiomatic Go; keep `format/` free of
+    dependencies outside the standard library.
 4.  **Perf:** Minimize allocations, avoid type loading.
