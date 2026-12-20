@@ -2,6 +2,8 @@ package format
 
 import (
 	"go/ast"
+	"go/parser"
+	"go/token"
 	"strings"
 )
 
@@ -48,11 +50,28 @@ func (f *formatter) format(sig *signature) string {
 	if strings.Contains(l.collapsed(), "\n") {
 		return "" // holds a type gofmt keeps on several lines (see formatter.expr)
 	}
+	if !l.resultParses() {
+		return "" // dropping the parentheses would break the code
+	}
 
 	if text := l.arrange(); text != original {
 		return text
 	}
 	return ""
+}
+
+// resultParses reports whether a single unnamed result still parses once
+// written without the parentheses it has in the source, as gofmt writes
+// it. Only code that does not compile can break: in `func f() (A[0])` the
+// index is no type argument, and `func f() A[0]` is no longer Go.
+func (l *layout) resultParses() bool {
+	res := l.typ.Results
+	if res == nil || !res.Opening.IsValid() || !bare(res) {
+		return true
+	}
+	src := "package p\n\nfunc _()" + l.results + "\n"
+	_, err := parser.ParseFile(token.NewFileSet(), "", src, parser.SkipObjectResolution)
+	return err == nil
 }
 
 // collapsed returns the signature on one line.

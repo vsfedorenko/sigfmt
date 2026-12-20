@@ -124,6 +124,12 @@ var corpus = []string{
 	// Struct func-field after a directive.
 	"package p\n\n//line other.go:9\ntype S struct {\n\tF func(\n\t\tx int,\n\t\ty string,\n\t) error\n}\n",
 
+	// Code that parses but does not compile must still parse after.
+
+	// A single result in parentheses whose index is no type: without the
+	// parentheses `A[000]` is no longer a type (found by FuzzSource).
+	"package p\n\nfunc f(\n\ta int,\n) (A[000]) {\n}\n",
+
 	// Struct tags: they count against the line and stay as written.
 
 	// Short signature + short tag: collapses, tag keeps the line under the
