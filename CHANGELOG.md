@@ -121,6 +121,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **Code that does not compile is no longer broken further.** A single
+  result is written without parentheses, as gofmt writes it. For
+  `func f() (A[0])`, where the index is no type, that gave `A[0]`, which no
+  longer parses. Such a signature is now left as it is. Found by fuzzing;
+  valid Go is not affected.
 - **Results after empty params are wrapped.** With no params and no type
   params nothing can move to another line before the results: they follow
   `()` on the first line. A declaration or interface method whose line runs
