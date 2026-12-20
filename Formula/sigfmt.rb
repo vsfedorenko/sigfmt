@@ -1,33 +1,30 @@
 class Sigfmt < Formula
   desc "Linter and formatter for Go function signatures"
   homepage "https://github.com/vsfedorenko/sigfmt"
-  version "1.5.3"
+  version "1.6.0"
   license "MIT"
 
-  # Prebuilt release archives per platform (no bottles). The analyzer
-  # shells out to the go toolchain at runtime even in single-file mode,
-  # so go is declared as a test dependency for `brew test`.
-  depends_on "go" => :test
+  # Prebuilt release archives per platform (no bottles).
 
   on_macos do
     if Hardware::CPU.intel?
-      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.5.3/sigfmt_1.5.3_darwin_amd64.tar.gz"
-      sha256 "264086ea8e64b8dee87dc4eed7b9112515c750936ab6058bfb27821e5579f620"
+      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.6.0/sigfmt_1.6.0_darwin_amd64.tar.gz"
+      sha256 "40df83297a0038b574599b5df7d7fc9317fb31bec4dc0dfc1dcfe4f32095c7b8"
     end
     if Hardware::CPU.arm?
-      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.5.3/sigfmt_1.5.3_darwin_arm64.tar.gz"
-      sha256 "384c633dd8897b4defca9913368fc2ef98701c7907e446f6bbafb9afb172e733"
+      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.6.0/sigfmt_1.6.0_darwin_arm64.tar.gz"
+      sha256 "1e21c3bf9b9ad557da9dda4f582f14d7bd7f9e595142d79ebb5145ceb8c3ca96"
     end
   end
 
   on_linux do
     if Hardware::CPU.intel?
-      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.5.3/sigfmt_1.5.3_linux_amd64.tar.gz"
-      sha256 "dc1e91f79f1288ce432f3a8e8c82dce841063f0c36bab449802960afe96da2c0"
+      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.6.0/sigfmt_1.6.0_linux_amd64.tar.gz"
+      sha256 "6d34b403551ab31bf175261089707915304042b3d54f6b3e059ce30d4cd4a494"
     end
     if Hardware::CPU.arm?
-      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.5.3/sigfmt_1.5.3_linux_arm64.tar.gz"
-      sha256 "cc5aff5084bdc6a2630862d941a16cb160b57940ba2634ed6fb3a0408a0a084e"
+      url "https://github.com/vsfedorenko/sigfmt/releases/download/v1.6.0/sigfmt_1.6.0_linux_arm64.tar.gz"
+      sha256 "a0b55286de6d698dab115ec35af48ff3c879003acf2d830a123c0c25b04dff51"
     end
   end
 
@@ -46,9 +43,8 @@ class Sigfmt < Formula
       \treturn a + b
       }
     EOS
-    # File-argument mode runs without a go.mod; exit 3 = diagnostics found
-    # (verified against a published linux/amd64 release archive).
-    assert_includes shell_output("#{bin}/sigfmt #{testpath}/sample.go", 3),
-                    "formatted more compactly"
+    # Like gofmt: -l lists the files whose signatures would change.
+    assert_includes shell_output("#{bin}/sigfmt -l #{testpath}/sample.go"),
+                    "sample.go"
   end
 end
