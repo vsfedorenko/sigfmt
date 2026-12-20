@@ -130,6 +130,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the real packing rules.
 
 ### Fixed
+- **One run gives the final result.** A rewritten signature can change the
+  line of another one: a second func literal on the line of one that is
+  wrapped starts a line of its own, and a wrapped signature in an aligned
+  `var` block ends the padding gofmt gave its neighbours. Such a signature
+  was laid out against the old line, so a second run changed the file
+  again (2 files in the standard library at a limit of 40). Formatting now
+  repeats until nothing changes and returns that result, as `sigfmt -w`,
+  as `format.Source` and as one fix per signature for
+  `golangci-lint run --fix`.
 - **Code that does not compile is no longer broken further.** A single
   result is written without parentheses, as gofmt writes it. For
   `func f() (A[0])`, where the index is no type, that gave `A[0]`, which no

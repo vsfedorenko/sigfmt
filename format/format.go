@@ -154,10 +154,18 @@ type fix struct {
 }
 
 // fixes returns one fix per signature that changes, in source order.
+// Applying them gives the final result: formatting it again changes
+// nothing (see formatter.converge).
 func (f *formatter) fixes(file *ast.File) []fix {
 	if ast.IsGenerated(file) {
 		return nil
 	}
+	return f.converge(file, f.pass(file))
+}
+
+// pass returns the fixes of one pass over the signatures: each one is
+// laid out against the source as it is.
+func (f *formatter) pass(file *ast.File) []fix {
 	var fixes []fix
 	end := 0 // end of the previous fix: a signature is never rewritten twice
 	for _, sig := range signatures(file, f) {

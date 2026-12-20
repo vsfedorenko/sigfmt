@@ -1,0 +1,35 @@
+//sigfmt -max-line-len=40
+
+package length40
+
+// Two func literals on one line: once the first is wrapped, the second
+// starts a line of its own and is laid out there.
+func ops() {
+	_ = [][2]func(x, y int64) int64{
+		{"-(y-x)", func(
+			x, y int64,
+		) int64 {
+			return -(y - x)
+		}, func(
+			x, y int64,
+		) int64 {
+			return x - y
+		}},
+	}
+}
+
+// An aligned block: once emptySeq is wrapped, gofmt no longer pads the
+// names after it, and truth fits one line again.
+func seqs() {
+	var (
+		emptySlice = []int{}
+		emptySeq   = func(
+			yield func(int) bool,
+		) {
+		}
+		truth = func(int) bool {
+			return true
+		}
+	)
+	_, _, _ = emptySlice, emptySeq, truth
+}
