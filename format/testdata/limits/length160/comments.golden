@@ -1,4 +1,4 @@
-//sigfmt -max-line-len=160
+//sigfmt -line-length=160
 
 package length160
 

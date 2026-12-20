@@ -38,7 +38,7 @@ Common tasks are provided via the `Makefile`:
 
 The formatter is tested the way gofmt is: every `format/testdata/**/*.input`
 file is formatted and compared with the `.golden` file next to it. The first
-line of an input may give flags, for example `//sigfmt -max-line-len=80`.
+line of an input may give flags, for example `//sigfmt -line-length=80`.
 
 When you change the output:
 

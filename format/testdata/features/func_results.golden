@@ -1,4 +1,4 @@
-//sigfmt -max-line-len=80
+//sigfmt -line-length=80
 
 package features
 

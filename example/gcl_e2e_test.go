@@ -87,7 +87,7 @@ linters:
         type: "module"
         description: "signature formatter"
         settings:
-          max-line-len: 120
+          line-length: 120
 `,
 		"viol.go":  "package gclprobe\n\nfunc Long(\n\ta int,\n\tb string,\n) error {\n\treturn nil\n}\n",
 		"guard.go": "package gclprobe\n\nfunc Guarded(\n\ta int, // keep me\n\tb string,\n) error {\n\treturn nil\n}\n",

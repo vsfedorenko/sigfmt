@@ -27,17 +27,23 @@
 //	      sigfmt:
 //	        type: "module"
 //	        settings:
-//	          max-line-len: 120
+//	          line-length: 120
 //
 // The settings, all optional, with their defaults:
 //
-//	max-line-len: 120             longest line a signature may sit on
+//	line-length: 120              longest line a signature may sit on
 //	tab-width: 8                  columns a tab counts for
 //	pack-struct-fields: true      pack func-typed struct fields
 //	pack-interface-methods: true  pack interface methods
 //	param-groups: []              parameter types kept on one line, such as
 //	                              [["context.Context", "*sql.Tx"]]
 //	ignore-tests: false           skip _test.go files
+//
+// The keys are those of the sigfmt command's .sigfmt.yml and flags.
+// max-line-len, the name of line-length up to sigfmt 1.6, still works.
+// The plugin reads only these settings, no .sigfmt.yml or .editorconfig:
+// golangci-lint's configuration and cache stay the single source of
+// truth.
 //
 // # Other drivers
 //

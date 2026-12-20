@@ -10,7 +10,7 @@
   file is touched.
 
 ## Core Logic
-1.  **Collapse:** If a multi-line signature fits `max-line-len` -> collapse to one line.
+1.  **Collapse:** If a multi-line signature fits `line-length` -> collapse to one line.
 2.  **Pack:** If it doesn't fit:
     - **Funcs** (declarations, methods, literals): a one-param-per-line layout is kept;
       any other layout is packed (many params per line). Always packed when
@@ -32,18 +32,26 @@ Modelled on gofmt / gofumpt: one formatter package, thin front ends.
   plugin `New()`. Both only report `format.Fixes`. *Diag:* "Signature can be
   formatted more compactly", *Fix:* "Format signature" (constants in
   `analyzer.go`).
-- **`internal/flags/`**: the option flags shared by command, analyzer and tests.
+- **`internal/config/`** (standard library only): `Settings`, the settings
+  under their one set of names, how they merge and are checked.
+- **`internal/configfile/`**: the command's `.sigfmt.yml` and `.editorconfig`
+  reading, and the per-file resolution (flags > .sigfmt.yml > .editorconfig >
+  defaults). The plugin does not use it.
+- **`internal/flags/`**: the setting flags shared by command, analyzer and tests.
 
 ## Configuration
-`format.Options`. Defaults: `max-line-len: 120`, `tab-width: 8`,
-`pack-struct-fields: true`, `pack-interface-methods: true`, `param-groups: []`;
-plus `ignore-tests: false` in the analyzer and the command. Same names as
-golangci-lint settings and as flags.
+`config.Settings` -> `format.Options`. Defaults: `line-length: 120`,
+`tab-width: 8`, `pack-struct-fields: true`, `pack-interface-methods: true`,
+`param-groups: []`, `ignore-tests: false`; `editorconfig: true` in the
+command only. Same names in `.sigfmt.yml`, golangci-lint settings and flags;
+`max-line-len` is the deprecated alias of `line-length`. A new setting goes
+in `config.Settings`, `internal/flags`, `schema/sigfmt.schema.json` (a test
+checks it matches) and the README table.
 
 ## Testing & Workflow
 - **Asserts:** the standard `testing` package only, table-driven.
 - **Golden tests:** `format/testdata/**/*.input` -> `.golden`; flags on the
-  first line of an input (`//sigfmt -max-line-len=80`). Every case is also
+  first line of an input (`//sigfmt -line-length=80`). Every case is also
   checked for idempotence, gofmt-cleanliness and `Fixes` == `Source`.
 - **Analyzer tests:** `testdata/src/` via `analysistest` (`// want "msg"`).
 - **Run:** `make test` (or `go test ./...`). Fuzz: `make fuzz`.

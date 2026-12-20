@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/vsfedorenko/sigfmt/format"
+	"github.com/vsfedorenko/sigfmt/internal/config"
 	"github.com/vsfedorenko/sigfmt/internal/flags"
 )
 
@@ -20,7 +21,7 @@ var update = flag.Bool("update", false, "update the .golden files")
 
 // TestGolden formats every testdata/**/*.input file and compares the
 // result with the .golden file next to it. As in gofmt's tests, the first
-// line of an input may give flags: `//sigfmt -max-line-len=80`.
+// line of an input may give flags: `//sigfmt -line-length=80`.
 //
 // Run `go test ./format -update` to rewrite the golden files.
 func TestGolden(t *testing.T) {
@@ -73,11 +74,13 @@ func inputOptions(t *testing.T, src []byte) format.Options {
 	opts := format.DefaultOptions()
 	line, _, _ := bytes.Cut(src, []byte("\n"))
 	if args, ok := strings.CutPrefix(string(line), "//sigfmt "); ok {
+		var s config.Settings
 		fs := flag.NewFlagSet("sigfmt", flag.ContinueOnError)
-		flags.Register(fs, &opts)
+		flags.Register(fs, &s)
 		if err := fs.Parse(strings.Fields(args)); err != nil {
 			t.Fatal(err)
 		}
+		opts = s.Options()
 	}
 	return opts
 }

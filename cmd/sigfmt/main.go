@@ -28,8 +28,9 @@
 //		Do not print reformatted sources to standard output.
 //		If a file's formatting is different than sigfmt's, overwrite it
 //		with sigfmt's version.
-//	-max-line-len n
+//	-line-length n
 //		The longest line a signature may sit on (default 120).
+//		-max-line-len, its name up to sigfmt 1.6, still works.
 //	-tab-width n
 //		The number of columns a tab counts for (default 8).
 //	-pack-struct-fields
@@ -42,10 +43,29 @@
 //		packed: groups separated by ';', types by ','.
 //	-ignore-tests
 //		Skip files whose names end in _test.go.
+//	-config file
+//		Read the settings from file instead of the nearest .sigfmt.yml.
+//	-editorconfig
+//		Read max_line_length and tab_width from .editorconfig files
+//		(default true).
+//	-print-config
+//		Print the settings that apply to the path, or to the current
+//		directory, and exit.
 //	-version
 //		Print the version and exit.
 //
-// The exit status is 2 when a file cannot be read, parsed or written.
+// Settings come, for each file, from the flags, then from the nearest
+// .sigfmt.yml (or .sigfmt.yaml) in the file's directory or above it, then
+// from .editorconfig, then from the defaults. A .sigfmt.yml holds the
+// settings under the names of the flags:
+//
+//	version: 1
+//	line-length: 100
+//	param-groups:
+//	  - [context.Context, "*sql.Tx"]
+//
+// The exit status is 2 when a file cannot be read, parsed or written, or
+// a setting cannot be used.
 package main
 
 import (
@@ -63,6 +83,8 @@ import (
 	"github.com/rogpeppe/go-internal/diff"
 
 	"github.com/vsfedorenko/sigfmt/format"
+	"github.com/vsfedorenko/sigfmt/internal/config"
+	"github.com/vsfedorenko/sigfmt/internal/configfile"
 	"github.com/vsfedorenko/sigfmt/internal/flags"
 )
 
@@ -81,17 +103,22 @@ standard input when no path is given.
 // command is one run of sigfmt.
 type command struct {
 	list, write, diff bool
-	ignoreTests       bool
-	opts              format.Options
+	settings          *configfile.Resolver
 
 	stdout, stderr io.Writer
 	status         int
+	warned         map[string]bool // deprecation notes already printed
 }
 
 // run executes sigfmt with the given arguments and returns its exit status.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	c := &command{opts: format.DefaultOptions(), stdout: stdout, stderr: stderr}
+	c := &command{stdout: stdout, stderr: stderr, warned: map[string]bool{}}
 
+	var (
+		flagSettings config.Settings
+		configFile   string
+		printConfig  bool
+	)
 	fs := flag.NewFlagSet("sigfmt", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -101,8 +128,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.BoolVar(&c.list, "l", false, "list files whose formatting differs from sigfmt's")
 	fs.BoolVar(&c.write, "w", false, "write result to (source) file instead of stdout")
 	fs.BoolVar(&c.diff, "d", false, "display diffs instead of rewriting files")
-	fs.BoolVar(&c.ignoreTests, "ignore-tests", false, "skip _test.go files")
-	flags.Register(fs, &c.opts)
+	flags.Register(fs, &flagSettings)
+	fs.StringVar(&configFile, "config", "", "read settings from this `file` instead of the nearest .sigfmt.yml")
+	flags.RegisterEditorConfig(fs, &flagSettings)
+	fs.BoolVar(&printConfig, "print-config", false, "print the settings that apply to the path (or the current directory) and exit")
 	version := fs.Bool("version", false, "print the version and exit")
 	// The flags of sigfmt 1.5 and earlier, which was built on the go vet
 	// driver. A diff asked for the old way never rewrites files.
@@ -119,11 +148,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "sigfmt", buildVersion())
 		return 0
 	}
+	if err := flagSettings.Validate(); err != nil {
+		fmt.Fprintln(stderr, "sigfmt:", err)
+		return 2
+	}
+	c.warn("flags", flagSettings)
+	c.settings = configfile.NewResolver(flagSettings, configFile)
 	c.write = c.write || *oldFix
 	if *oldDiff {
 		c.diff, c.write = true, false
 	}
 
+	if printConfig {
+		c.report(c.printConfig(fs.Args()))
+		return c.status
+	}
 	if fs.NArg() == 0 {
 		if c.write {
 			fmt.Fprintln(stderr, "sigfmt: cannot use -w with standard input")
@@ -138,13 +177,66 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return c.status
 }
 
+// stdinName is the name standard input is resolved as: a Go file in the
+// current directory.
+const stdinName = "<standard input>.go"
+
+// resolve returns the settings that apply to the named file.
+func (c *command) resolve(name string) (config.Settings, error) {
+	s, file, err := c.settings.Resolve(name)
+	if err != nil {
+		return config.Settings{}, err
+	}
+	if file != "" {
+		c.warn(file, c.settings.File(file))
+	}
+	return s, nil
+}
+
+// warn prints the deprecation notes of settings from the given source,
+// once per source.
+func (c *command) warn(source string, s config.Settings) {
+	if c.warned[source] {
+		return
+	}
+	c.warned[source] = true
+	for _, note := range s.Deprecated() {
+		fmt.Fprintf(c.stderr, "sigfmt: %s: %s\n", source, note)
+	}
+}
+
+// printConfig prints the settings that apply to a file of the given path,
+// or of the current directory, as a .sigfmt.yml would hold them.
+func (c *command) printConfig(paths []string) error {
+	name := stdinName
+	if len(paths) > 0 {
+		name = paths[0]
+		if info, err := os.Stat(name); err == nil && info.IsDir() {
+			name = filepath.Join(name, "sigfmt.go")
+		}
+	}
+	s, file, err := c.settings.Resolve(name)
+	if err != nil {
+		return err
+	}
+	if file == "" {
+		file = "none"
+	}
+	_, err = fmt.Fprintf(c.stdout, "# config file: %s\n%s", file, configfile.YAML(s.Effective()))
+	return err
+}
+
 // formatStdin formats standard input to standard output.
 func (c *command) formatStdin(stdin io.Reader) error {
 	src, err := io.ReadAll(stdin)
 	if err != nil {
 		return err
 	}
-	return c.format("<standard input>", src)
+	s, err := c.resolve(stdinName)
+	if err != nil {
+		return err
+	}
+	return c.format("<standard input>", src, s.Options())
 }
 
 // formatPath formats a file, or every Go file of a directory tree. The
@@ -187,20 +279,24 @@ func isGoFile(d fs.DirEntry) bool {
 }
 
 func (c *command) formatFile(name string) error {
-	if c.ignoreTests && strings.HasSuffix(name, "_test.go") {
+	s, err := c.resolve(name)
+	if err != nil {
+		return err
+	}
+	if s.SkipsTests() && strings.HasSuffix(name, "_test.go") {
 		return nil
 	}
 	src, err := os.ReadFile(name)
 	if err != nil {
 		return err
 	}
-	return c.format(name, src)
+	return c.format(name, src, s.Options())
 }
 
 // format formats src, the content of the named file, and does with the
 // result what the flags ask for.
-func (c *command) format(name string, src []byte) error {
-	res, err := format.Source(src, c.opts)
+func (c *command) format(name string, src []byte, opts format.Options) error {
+	res, err := format.Source(src, opts)
 	if err != nil {
 		// A syntax error carries its line and column; the name goes in front.
 		return fmt.Errorf("%s:%w", name, err)

@@ -167,10 +167,11 @@ func TestOptions(t *testing.T) {
 		want string // the method as formatted
 	}{
 		{nil, "\tDo(ctx context.Context, tx *sql.Tx, query string, args []any) error\n"},
+		{[]string{"-line-length=60"}, "\tDo(ctx context.Context, tx *sql.Tx, query string,\n\t\targs []any) error\n"},
 		{[]string{"-max-line-len=60"}, "\tDo(ctx context.Context, tx *sql.Tx, query string,\n\t\targs []any) error\n"},
-		{[]string{"-max-line-len=60", "-tab-width=2"}, "\tDo(ctx context.Context, tx *sql.Tx, query string,\n\t\targs []any) error\n"},
-		{[]string{"-max-line-len=60", "-pack-interface-methods=false"}, "\tDo(ctx context.Context, tx *sql.Tx, query string,\n\t\targs []any) error\n"},
-		{[]string{"-max-line-len=60", "-param-groups=context.Context,*sql.Tx"}, "\tDo(ctx context.Context, tx *sql.Tx,\n\t\tquery string, args []any) error\n"},
+		{[]string{"-line-length=60", "-tab-width=2"}, "\tDo(ctx context.Context, tx *sql.Tx, query string,\n\t\targs []any) error\n"},
+		{[]string{"-line-length=60", "-pack-interface-methods=false"}, "\tDo(ctx context.Context, tx *sql.Tx, query string,\n\t\targs []any) error\n"},
+		{[]string{"-line-length=60", "-param-groups=context.Context,*sql.Tx"}, "\tDo(ctx context.Context, tx *sql.Tx,\n\t\tquery string, args []any) error\n"},
 	}
 	for _, tt := range tests {
 		stdout, stderr, status := sigfmt(t, t.TempDir(), src, tt.args...)
@@ -271,5 +272,113 @@ func TestWriteKeepsPermissions(t *testing.T) {
 	}
 	if got := info.Mode().Perm(); got != 0o600 {
 		t.Errorf("permissions %o after -w, want 600", got)
+	}
+}
+
+// The interface method of these tests is 68 columns wide on its line.
+const method = "package p\n\ntype I interface {\n\tDo(ctx context.Context, tx *sql.Tx, query string, args []any) error\n}\n"
+
+func packed(out string) bool { return strings.Contains(out, "query string,\n\t\targs []any) error") }
+
+// Settings come from flags, then the nearest .sigfmt.yml, then
+// .editorconfig.
+func TestSettingsSources(t *testing.T) {
+	dir := tree(t,
+		".editorconfig", "root = true\n[*.go]\nmax_line_length = 60\n",
+		"a/i.go", method,
+		"b/.sigfmt.yml", "line-length: 100\n",
+		"b/i.go", method,
+		"c/.sigfmt.yml", "editorconfig: false\n",
+		"c/i.go", method,
+	)
+	stdout, stderr, status := sigfmt(t, dir, "", "-l", ".")
+	if want := filepath.FromSlash("a/i.go") + "\n"; stdout != want || status != 0 {
+		t.Errorf("listed %q (status %d, stderr %q), want only %q: .editorconfig applies to a, .sigfmt.yml to b and c",
+			stdout, status, stderr, want)
+	}
+	stdout, _, _ = sigfmt(t, dir, "", "-l", "-line-length=60", ".")
+	if strings.Count(stdout, "\n") != 3 {
+		t.Errorf("-line-length=60 listed %q, want every file: flags win", stdout)
+	}
+	stdout, _, _ = sigfmt(t, dir, "", "-l", "-editorconfig=false", ".")
+	if stdout != "" {
+		t.Errorf("-editorconfig=false listed %q, want nothing", stdout)
+	}
+
+	// -config names the one file to read.
+	cfg := filepath.Join(dir, "narrow.yml")
+	if err := os.WriteFile(cfg, []byte("line-length: 60\neditorconfig: false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, _ = sigfmt(t, dir, "", "-l", "-config", cfg, ".")
+	if strings.Count(stdout, "\n") != 3 {
+		t.Errorf("-config listed %q, want every file", stdout)
+	}
+
+	// Standard input is a file of the current directory.
+	stdout, _, _ = sigfmt(t, filepath.Join(dir, "a"), method)
+	if !packed(stdout) {
+		t.Errorf("standard input in a: got\n%s", stdout)
+	}
+}
+
+func TestPrintConfig(t *testing.T) {
+	dir := tree(t,
+		".sigfmt.yml", "max-line-len: 100\nparam-groups: [[context.Context]]\n",
+		"sub/x.go", "",
+	)
+	const want = "line-length: 100\ntab-width: 8\npack-struct-fields: true\npack-interface-methods: true\n" +
+		"param-groups:\n    - - context.Context\nignore-tests: false\neditorconfig: true\n"
+	for _, args := range [][]string{{"-print-config"}, {"-print-config", "sub"}, {"-print-config", "sub/x.go"}} {
+		stdout, stderr, status := sigfmt(t, dir, "", args...)
+		head := "# config file: " + filepath.Join(dir, ".sigfmt.yml") + "\n"
+		if status != 0 || stdout != head+want {
+			t.Errorf("%v: status %d, stderr %q, stdout:\n%s", args, status, stderr, stdout)
+		}
+	}
+	stdout, _, _ := sigfmt(t, t.TempDir(), "", "-print-config", "-tab-width=4")
+	if !strings.HasPrefix(stdout, "# config file: none\n") || !strings.Contains(stdout, "tab-width: 4\n") {
+		t.Errorf("without a config file: %s", stdout)
+	}
+}
+
+func TestDeprecatedNames(t *testing.T) {
+	dir := tree(t, ".sigfmt.yml", "max-line-len: 60\n", "a.go", method, "b.go", method)
+	stdout, stderr, status := sigfmt(t, dir, "", "-l", "-max-line-len=60", ".")
+	if status != 0 || stdout != "a.go\nb.go\n" {
+		t.Errorf("status %d, stdout %q", status, stdout)
+	}
+	// One note per source, however many files use it.
+	for _, source := range []string{"flags", filepath.Join(dir, ".sigfmt.yml")} {
+		if note := "sigfmt: " + source + ": max-line-len is deprecated: use line-length\n"; strings.Count(stderr, note) != 1 {
+			t.Errorf("stderr %q, want once %q", stderr, note)
+		}
+	}
+}
+
+func TestSettingsErrors(t *testing.T) {
+	dir := tree(t,
+		"bad/.sigfmt.yml", "line-width: 100\n",
+		"bad/a.go", method,
+		"ec/.editorconfig", "root = true\n[*.go\n",
+		"ec/a.go", method,
+	)
+	for _, tt := range []struct {
+		args []string
+		err  string
+	}{
+		{[]string{"-l", "bad"}, "line-width"},
+		{[]string{"-l", "ec"}, ".editorconfig"},
+		{[]string{"-print-config", "bad"}, "line-width"},
+		{[]string{"-line-length=0", "."}, "line-length must be"},
+		{[]string{"-config", "missing.yml", "."}, "missing.yml"},
+	} {
+		_, stderr, status := sigfmt(t, dir, "", tt.args...)
+		if status != 2 || !strings.Contains(stderr, tt.err) {
+			t.Errorf("%v: status %d, stderr %q; want 2 and %q", tt.args, status, stderr, tt.err)
+		}
+	}
+	if _, stderr, status := sigfmt(t, filepath.Join(dir, "bad"), method); status != 2 || !strings.Contains(stderr, "line-width") {
+		t.Errorf("standard input: status %d, stderr %q", status, stderr)
 	}
 }

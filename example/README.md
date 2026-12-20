@@ -49,7 +49,7 @@ main.go:13:1: Signature can be formatted more compactly (sigfmt)
 
 The linter is configured in `.golangci.yml` (golangci-lint v2 format:
 top-level `version: "2"`, settings under `linters.settings.custom.sigfmt`).
-You can adjust `max-line-len` (default 120) to control when signatures
+You can adjust `line-length` (default 120) to control when signatures
 should be collapsed.
 
 See the root [README.md](../README.md#️-configuration) for the full
