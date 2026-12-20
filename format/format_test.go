@@ -191,6 +191,15 @@ func TestSource(t *testing.T) {
 			src:  "package p\n\nfunc markTree(n *Node) { walkTree(n, \"\", func(path string, n *Node) { n.mark++ }) }\n",
 		},
 		{
+			name: "a result kept in parentheses",
+			src:  "package p\n\nfunc F(\n\ta int,\n) (int) {\n\treturn 0\n}\n",
+			want: "package p\n\nfunc F(a int) int {\n\treturn 0\n}\n",
+		},
+		{
+			name: "a result that needs its parentheses is left alone",
+			src:  "package p\n\nfunc F(\n\ta int,\n) (A[0]) {\n}\n",
+		},
+		{
 			name: "a one-line struct type is left alone",
 			max:  30,
 			src:  "package p\n\ntype T struct{ F func(first, second int) }\n",

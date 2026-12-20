@@ -1,0 +1,42 @@
+//sigfmt -max-line-len=80
+
+package features
+
+// A func-typed result too long for the line has its own parameters
+// wrapped, since gofmt writes a single result without parentheses.
+func NewHandler(name string) func(ctx context.Context, request *Request, options map[string]string) (*Response, error) {
+	return nil
+}
+
+// With no params the result follows `()` on the first line.
+func Middleware() func(next http.Handler, logger *slog.Logger, metrics *Metrics, tracer trace.Tracer) http.Handler {
+	return nil
+}
+
+// A result already wrapped is kept.
+func Wrapped(name string) func(
+	ctx context.Context,
+	request *Request,
+	options map[string]string,
+) error {
+	return nil
+}
+
+// When the result's own results would still not fit after its `)`,
+// wrapping does not help: the result stays on one line.
+func Curried(name string) func(t *testing.T) (metricGrowth float64, profileGrowth []int64, n, value int64, explain func()) {
+	return nil
+}
+
+// A func result without parameters has nothing to wrap.
+func Thunk(name string) func() (configurationByName map[string]string, warningsSeen []string) {
+	return nil
+}
+
+type Factory interface {
+	Build(name string) func(ctx context.Context, request *Request, options map[string]string) (*Response, error)
+}
+
+type Hooks struct {
+	OnStart func(name string) func(ctx context.Context, request *Request, options map[string]string) error
+}

@@ -33,19 +33,22 @@ func (l *layout) pack() string {
 	}
 
 	// trailer is the width of what follows the parameters' `)` on its
-	// line: the results and the rest of the line, or only ` (` when the
-	// results are wrapped themselves.
+	// line: the results and the rest of the line, or only ` (` (` func(`)
+	// when the results are wrapped themselves.
 	wrapResults := l.resultsOverflow(indent)
 	trailer := l.width(l.results) + l.width(l.rest())
 	if wrapResults {
-		trailer = len(" (")
+		trailer = l.width(l.resultsOpen())
 	}
 
 	sb.WriteString(l.packParams(indent, inner, column, trailer))
-	if wrapResults {
-		sb.WriteString(" " + l.wrap(l.typ.Results, "(", ")", indent, inner))
-	} else {
+	switch ft := l.funcResult(); {
+	case !wrapResults:
 		sb.WriteString(l.results)
+	case ft != nil:
+		sb.WriteString(" func" + l.wrap(ft.Params, "(", ")", indent, inner) + l.formatter.results(ft.Results))
+	default:
+		sb.WriteString(" " + l.wrap(l.typ.Results, "(", ")", indent, inner))
 	}
 	return sb.String()
 }

@@ -893,6 +893,21 @@ line, so they are wrapped as soon as that line runs past the limit.
 + ) {
 ```
 
+**Long Func-Typed Results:**
+
+A single func-typed result has no parentheses to break after (gofmt
+removes them), so when it does not fit, its own params are wrapped the same
+way: `func(` ends the line, the params are packed on indented lines, and `)`
+and its results close them. That is done only when the result cannot fit
+even after a `)` on a line of its own, and when its own results fit after
+the new `)`.
+```diff
+- func NewHandler(name string) func(ctx context.Context, request *Request, options map[string]string, timeout time.Duration, retries int) (*Response, error) {
++ func NewHandler(name string) func(
++     ctx context.Context, request *Request, options map[string]string, timeout time.Duration, retries int,
++ ) (*Response, error) {
+```
+
 **Generic Interfaces:**
 ```diff
   type GenericInterface[T any] interface {
