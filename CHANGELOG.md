@@ -68,6 +68,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   They are now wrapped the same way as long type parameters (`(` ends the
   line, the results are packed on indented lines, `)` closes them), and the
   params stay on the first line when they fit there.
+- **A long func-typed result is wrapped inside.** A single result such as
+  `func(ctx context.Context, req *Request) (*Response, error)` has no
+  parentheses of its own (gofmt removes them), so it was never wrapped: the
+  params were split for nothing and the line still ran past the limit. Its
+  own params are now wrapped gofmt-style (`func(` ends the line, they are
+  packed on indented lines, `)` and its results close them), when its
+  results then fit after that `)`. The params of the signature stay on the
+  first line when they fit there (49 signatures in the standard library at
+  a limit of 60, most in `cmd/compile`).
 
 ### Changed
 - **Rewritten after gofmt and gofumpt.** One formatter package (`format`),

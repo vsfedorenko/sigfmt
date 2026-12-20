@@ -95,7 +95,7 @@ func (l *layout) arrange() string {
 	}
 
 	wrapTypeParams := l.typeParamsOverflow() && onOpeningLine(l.formatter, l.typ.TypeParams)
-	wrapResults := l.resultsOverflow(l.indent(l.start)) && onOpeningLine(l.formatter, l.typ.Results)
+	wrapResults := l.resultsOverflow(l.indent(l.start)) && l.resultsUnwrapped()
 
 	// Packing breaks lines only after the parameters' `(`. When that
 	// parenthesis is itself past the limit (a func literal deep in a
@@ -188,7 +188,7 @@ func (l *layout) typeParamsOverflow() bool {
 	if len(l.typ.Params.List) == 0 {
 		switch {
 		case l.resultsOverflow(""):
-			after = len("() (") // the results are wrapped after it
+			after = len("()") + l.width(l.resultsOpen()) // the results are wrapped after it
 		default:
 			after = len("()") + l.width(l.results) + l.width(l.suffix)
 		}
@@ -196,10 +196,11 @@ func (l *layout) typeParamsOverflow() bool {
 	return l.width(l.prefix)+l.width(l.head)+l.width(l.typeParams)+after > l.opts.MaxLineLen
 }
 
-// resultsOverflow reports whether a parenthesized result list cannot fit
-// even on a line of its own, after the parameters' `)` at the given
-// indentation and before the rest of the line. Then only wrapping the
-// results keeps the line within the limit.
+// resultsOverflow reports whether the results cannot fit even on a line
+// of their own, after the parameters' `)` at the given indentation and
+// before the rest of the line. Then only wrapping the results keeps the
+// line within the limit. That takes a parenthesized result list, or a
+// single func type whose parameters can be wrapped (see funcResult).
 //
 // With no parameters and no type parameters nothing can move to another
 // line before the results: they follow `()` on the signature's first
@@ -208,14 +209,64 @@ func (l *layout) typeParamsOverflow() bool {
 // call is not split for the sake of the code around it.
 func (l *layout) resultsOverflow(indent string) bool {
 	res := l.typ.Results
-	if res == nil || len(res.List) == 0 || bare(res) {
+	if res == nil || len(res.List) == 0 {
 		return false
+	}
+	if bare(res) {
+		// Wrapping a func-typed result helps only when its own results
+		// then fit after its `)`.
+		ft := l.funcResult()
+		if ft == nil || l.width(indent)+len(")")+l.width(l.formatter.results(ft.Results))+l.width(l.rest()) > l.opts.MaxLineLen {
+			return false
+		}
 	}
 	lead := l.width(indent) + len(")")
 	if len(l.typ.Params.List) == 0 && !l.hasTypeParams() && strings.TrimSpace(l.prefix) == "" {
 		lead = l.width(l.prefix) + l.width(l.head) + len("()")
 	}
 	return lead+l.width(l.results)+l.width(l.rest()) > l.opts.MaxLineLen
+}
+
+// funcResult returns the type of a single unnamed result that is a func
+// type with parameters, as in `func Middleware() func(next Handler)
+// Handler`. gofmt writes such a result without parentheses, so it is
+// wrapped inside: its own parameters are split the way gofmt splits a
+// list.
+//
+//	func NewHandler(name string) func(
+//		ctx context.Context, req *Request,
+//	) (*Response, error)
+//
+// It returns nil for any other results.
+func (l *layout) funcResult() *ast.FuncType {
+	res := l.typ.Results
+	if res == nil || !bare(res) {
+		return nil
+	}
+	ft, ok := res.List[0].Type.(*ast.FuncType)
+	if !ok || len(ft.Params.List) == 0 {
+		return nil
+	}
+	return ft
+}
+
+// resultsOpen is what stays on the line of the parameters' `)` when the
+// results are wrapped: ` (`, or ` func(` for a func-typed result.
+func (l *layout) resultsOpen() string {
+	if l.funcResult() != nil {
+		return " func("
+	}
+	return " ("
+}
+
+// resultsUnwrapped reports whether the results are not wrapped yet: the
+// first result, or the first parameter of a func-typed result, sits on the
+// line of the bracket before it.
+func (l *layout) resultsUnwrapped() bool {
+	if ft := l.funcResult(); ft != nil {
+		return onOpeningLine(l.formatter, ft.Params)
+	}
+	return onOpeningLine(l.formatter, l.typ.Results)
 }
 
 func (l *layout) hasTypeParams() bool {
