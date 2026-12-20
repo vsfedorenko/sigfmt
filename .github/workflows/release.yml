@@ -26,11 +26,22 @@ jobs:
       - name: Run tests
         run: go test ./...
 
+      - name: Release notes from CHANGELOG.md
+        # The release page shows the tag's CHANGELOG.md section. Without one,
+        # GoReleaser lists the commits instead.
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if python3 scripts/release-notes.py "$VERSION" > "$RUNNER_TEMP/release-notes.md"; then
+            echo "RELEASE_NOTES=--release-notes=$RUNNER_TEMP/release-notes.md" >> "$GITHUB_ENV"
+          else
+            echo "::warning::CHANGELOG.md has no section for $VERSION; the release notes list the commits"
+          fi
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
           version: latest
-          args: release --clean
+          args: release --clean ${{ env.RELEASE_NOTES }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

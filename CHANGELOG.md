@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-21
+
+The `sigfmt` command is now a formatter with gofmt's interface, and the
+formatter is a library, `format`. Signatures are laid out as before; the
+golangci-lint plugin and its settings are the same.
+
+**Upgrading from 1.5:**
+- **CI:** `sigfmt ./...` no longer fails on unformatted code; it prints the
+  formatted source and exits 0. Use `sigfmt -d .` (exits 1 when a file
+  would change) or `test -z "$(sigfmt -l .)"`. `-fix` and `-diff` still work.
+- **golangci-lint plugin:** set `version: v1.6.0` in `.custom-gcl.yml`.
+  Settings are unchanged, but an unknown or mistyped one now stops
+  golangci-lint with a message instead of being ignored.
+- **pre-commit:** set `rev: v1.6.0`; the hooks run `sigfmt -d` and
+  `sigfmt -w`.
+- **Homebrew:** `brew upgrade sigfmt`. The formula no longer needs Go.
+- **Go:** 1.26 or later.
+- **Go API:** the exported `PluginLineWrap` type is gone; `New` and
+  `NewAnalyzer` are unchanged.
+
 ### Breaking
 - **The `sigfmt` command works like gofmt.** It was built on the `go vet`
   driver: `sigfmt ./...` loaded packages, printed diagnostics and exited 3.
@@ -552,7 +572,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Basic function/method declaration collapsing.
 - Interface method and struct field support.
 
-[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.5.3...v1.6.0
 [1.0.0]: https://github.com/vsfedorenko/sigfmt/releases/tag/v1.0.0
 [0.2.0]: https://github.com/vsfedorenko/sigfmt/releases/tag/v0.2.0
 [0.1.0]: https://github.com/vsfedorenko/sigfmt/releases/tag/v0.1.0
