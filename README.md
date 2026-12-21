@@ -143,18 +143,67 @@ upgrade golangci-lint to v2 first.
 
 ## ⚙️ Configuration
 
+sigfmt has one set of settings, under the same names everywhere: in a
+`.sigfmt.yml` file, in the golangci-lint plugin's settings and, with a leading
+dash, as flags of the `sigfmt` command. The names follow golangci-lint
+(`line-length` and `tab-width` are those of its `lll` linter).
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `line-length` | int | `120` | Longest line a signature may sit on, in columns |
+| `tab-width` | int | `8` | Columns a tab counts for |
+| `pack-struct-fields` | bool | `true` | Pack func-typed struct fields that do not fit one line |
+| `pack-interface-methods` | bool | `true` | Pack interface methods that do not fit one line |
+| `param-groups` | list of lists | `[]` | Parameter types kept together on one line, such as `[["context.Context", "*sql.Tx"]]` |
+| `ignore-tests` | bool | `false` | Skip `_test.go` files. Test files are often table-driven with intentionally wide signatures |
+| `editorconfig` | bool | `true` | Command only: read `max_line_length` and `tab_width` from `.editorconfig` |
+
+`max-line-len`, the name of `line-length` up to sigfmt 1.6, still works
+everywhere; the command prints a note when it meets it.
+
+### `.sigfmt.yml`: one file for the command, pre-commit and editors
+
+Commit a `.sigfmt.yml` (or `.sigfmt.yaml`) at the root of the repository:
+
+```yaml
+# yaml-language-server: $schema=https://raw.githubusercontent.com/vsfedorenko/sigfmt/main/schema/sigfmt.schema.json
+version: 1
+line-length: 100
+param-groups:
+  - [context.Context, "*sql.Tx"]
+```
+
+The [JSON schema](schema/sigfmt.schema.json) gives editors completion and
+validation. For each file, the `sigfmt` command takes its settings from, in
+order:
+
+1.  the flags on the command line;
+2.  the nearest `.sigfmt.yml` in the file's directory or above it (a
+    subdirectory of a monorepo can have its own), or the file named by
+    `-config`;
+3.  `.editorconfig`: `max_line_length` and `tab_width` (or `indent_size`, as
+    the [EditorConfig](https://editorconfig.org) specification says), unless
+    `editorconfig: false`;
+4.  the defaults.
+
+`sigfmt -print-config [path]` prints the settings that apply to a path and
+the file they came from. A key sigfmt does not know, a value of the wrong
+type, a line length of 0 or an unknown `version` is an error that names it.
+
+### golangci-lint
+
 Configure the linter in your project's `.golangci.yml` **v2 format** (note the
 top-level `version: "2"` and `linters.settings` nesting — a v1-style top-level
 `linters-settings` key is rejected by golangci-lint v2 with
-`unsupported version of the configuration`).
+`unsupported version of the configuration`). The settings go under
+`linters.settings.custom.sigfmt.settings`, with the same keys as
+`.sigfmt.yml` (but `version` and `editorconfig`).
 
-**Parameters** (under `linters.settings.custom.sigfmt.settings`):
-*   `max-line-len` (int): Maximum allowed line length. Default: `120`.
-*   `tab-width` (int): Tab width for visual calculation. Default: `8`.
-*   `pack-struct-fields` (bool): Enable packing of struct fields. Default: `true`.
-*   `pack-interface-methods` (bool): Enable packing of interface methods. Default: `true`.
-*   `param-groups` (list of lists): Define groups of parameter types that should be kept together on the same line.
-*   `ignore-tests` (bool): Skip `_test.go` files entirely. Test files are frequently table-driven with intentionally wide signatures; many teams prefer formatting them manually. Default: `false`.
+The plugin reads only these settings, not `.sigfmt.yml` or `.editorconfig`,
+so golangci-lint's configuration and its cache stay the single source of
+truth. To keep the command and the plugin in step, give both the same
+values: `sigfmt -print-config` prints the ones that apply, under the keys the
+plugin takes (leave out `editorconfig`, which it does not).
 
 **Generated files are skipped automatically.** Files carrying the
 conventional [`Code generated ... DO NOT EDIT.`](https://go.dev/s/generatedcode)
@@ -164,8 +213,8 @@ There is no setting for this: it always applies, matching the behaviour of
 golangci-lint core linters.
 
 **Unknown settings are errors.** A setting sigfmt does not know, or one whose
-value has the wrong type, stops golangci-lint with a message that names it, so
-a typo is not silently ignored.
+value has the wrong type or cannot be used, stops golangci-lint with a message
+that names it, so a typo is not silently ignored.
 
 Files with `//line` directives are processed normally: layout goes by where
 the text really is, and the directive survives any fix.
@@ -186,7 +235,7 @@ linters:
         type: "module"
         description: "Advanced function signature formatter"
         settings:
-          max-line-len: 120
+          line-length: 120
           tab-width: 8
           pack-struct-fields: true
           pack-interface-methods: true
@@ -231,7 +280,11 @@ sigfmt -d .
 sigfmt < file.go
 
 # With options
-sigfmt -l -max-line-len 100 -tab-width 4 .
+sigfmt -l -line-length 100 -tab-width 4 .
+
+# Settings from a file other than the nearest .sigfmt.yml, and what applies
+sigfmt -l -config ci/sigfmt.yml .
+sigfmt -print-config ./internal
 sigfmt -w -param-groups "context.Context,*sql.Tx;io.Reader,io.Writer" .
 ```
 
@@ -245,12 +298,15 @@ Without `-l`, `-w` or `-d` it prints the formatted source to standard output.
 | `-l` | | List the files whose formatting differs from sigfmt's |
 | `-w` | | Write the result to the source file instead of standard output |
 | `-d` | | Display diffs instead of rewriting files; exit status 1 if any file differs |
-| `-max-line-len` | `120` | Longest line a signature may sit on |
+| `-line-length` | `120` | Longest line a signature may sit on |
 | `-tab-width` | `8` | Columns a tab counts for |
 | `-pack-struct-fields` | `true` | Pack func-typed struct fields that do not fit one line |
 | `-pack-interface-methods` | `true` | Pack interface methods that do not fit one line |
 | `-param-groups` | _(none)_ | Parameter types kept together on one line: groups separated by `;`, types by `,` |
 | `-ignore-tests` | `false` | Skip `_test.go` files |
+| `-config` | | Read settings from this file instead of the nearest `.sigfmt.yml` |
+| `-editorconfig` | `true` | Read `max_line_length` and `tab_width` from `.editorconfig` |
+| `-print-config` | | Print the settings that apply to the path and exit |
 | `-version` | | Print the version and exit |
 
 The exit status is 0 on success, 1 when `-d` found a difference and 2 when a
@@ -369,7 +425,7 @@ All three share the same two steps and the same guards.
 #### 1. Collapse
 **Goal:** Maximize compactness for short signatures.
 
-The linter calculates the visual width of a signature if it were on a single line. If it fits within `max-line-len` (default 120), the signature **must** be collapsed. This applies to every kind of signature.
+The linter calculates the visual width of a signature if it were on a single line. If it fits within `line-length` (default 120), the signature **must** be collapsed. This applies to every kind of signature.
 
 ```diff
 - func Sum(
@@ -382,7 +438,7 @@ The linter calculates the visual width of a signature if it were on a single lin
 #### 2. Pack
 **Goal:** Use vertical space well for signatures that don't fit.
 
-Packing puts as many parameters on each line as `max-line-len` allows. The
+Packing puts as many parameters on each line as `line-length` allows. The
 first parameters stay on the line with the opening `(`, wrapped lines are
 indented one level, and the results stay on the last line. Whether a long
 signature is packed depends on its kind.
@@ -496,7 +552,7 @@ type T struct {
 
 func Alpha(firstArgument string, secondArgument int) error { return nil }
 
-// After (max-line-len 40)
+// After (line-length 40)
 type T struct {
 	Name string // the name
 	Runs func(firstArgument string,
@@ -534,7 +590,7 @@ The linter measures the whole line the signature sits on, considering:
 - Return type length
 - Struct tags on function-typed fields
 - When packing: the closing `)`, the results after it and the comma that ends
-  each wrapped line. A packed parameter line never runs past `max-line-len`;
+  each wrapped line. A packed parameter line never runs past `line-length`;
   when `)` and the results don't fit after the last parameter, that parameter
   moves to a new line, and if they don't fit there either, `)` gets a line of
   its own
@@ -823,7 +879,7 @@ func Map[T any, R any](items []T, fn func(T) R) []R  // 54 chars (fits in 120)
 ```
 
 The tag stays on the collapsed line, so its width counts against
-`max-line-len`: a signature collapses only when signature + tag fit. When
+`line-length`: a signature collapses only when signature + tag fit. When
 the tag is too long for any single line, the field keeps the hand-written
 split shape (params one per line, `)` at the parent indent) and the tag is
 left exactly where it was — sigfmt never edits tags and never fights
@@ -863,7 +919,7 @@ gofmt's tag alignment.
 
 **Long Type Parameter Lists:**
 
-When the type parameters alone push the line past `max-line-len` (with no
+When the type parameters alone push the line past `line-length` (with no
 parameters: together with `()` and the results), packing the parameters
 can't help, so the type parameters are wrapped the way gofmt allows: `[` ends
 the first line, they are packed on indented lines, and `]` closes them before
@@ -992,7 +1048,7 @@ the new `)`.
 When using `param-groups` configuration, related parameters are kept together for better semantic organization. The examples in this section use this configuration:
 
 ```yaml
-max-line-len: 80
+line-length: 80
 param-groups:
   - ["context.Context", "*sql.Tx"]
   - ["context.Context"]
@@ -1055,7 +1111,7 @@ param-groups:
 
 A group stays together as long as it fits on its line. When even the first
 line is too short for it (a very long function name with a small
-`max-line-len`), the group is wrapped like any other parameters.
+`line-length`), the group is wrapped like any other parameters.
 
 ### 8. Long Signatures (Reformatting Strategy)
 
@@ -1112,7 +1168,7 @@ when to reach for each.
 | Pack multiple params per line | ✅ | ❌ | ❌ | ❌ |
 | Semantic parameter grouping (`param-groups`) | ✅ | ❌ | ❌ | ❌ |
 | Aggressive interface/struct packing | ✅ | ❌ | ❌ | ❌ |
-| Configurable line length (`max-line-len`) | ✅ | ❌ | ✅ | ❌ |
+| Configurable line length (`line-length`) | ✅ | ❌ | ✅ | ❌ |
 | Shortens non-signature long lines | ❌ | ❌ | ✅ | ❌ |
 | Enforces block cuddling / blank lines | ❌ | ❌ | ❌ | ✅ |
 | `golangci-lint` plugin with `--fix` | ✅ | ✅ | ✅ | ✅ |
@@ -1222,7 +1278,7 @@ ends over it.
 
 *   `format/testdata/**/*.input` and `.golden`: each input is formatted and
     compared with its golden file, as in gofmt's own tests. The first line of
-    an input may give flags: `//sigfmt -max-line-len=80`. Every case is also
+    an input may give flags: `//sigfmt -line-length=80`. Every case is also
     checked for what must always hold: the result parses, formatting it again
     changes nothing, a gofmt-formatted input stays gofmt-formatted, and
     `Fixes` agrees with `Source`.

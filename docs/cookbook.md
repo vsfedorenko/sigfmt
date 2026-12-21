@@ -39,7 +39,7 @@ linters:
         type: "module"
         description: "Function signature formatter"
         settings:
-          max-line-len: 120
+          line-length: 120
           tab-width: 8
           pack-struct-fields: true
           pack-interface-methods: true
@@ -70,7 +70,7 @@ linters:
         type: "module"
         description: "Function signature formatter"
         settings:
-          max-line-len: 120
+          line-length: 120
           param-groups:
             - ["context.Context", "*sql.Tx"]  # ctx + tx always share a line
             - ["context.Context"]              # ctx alone on its own line
@@ -125,7 +125,7 @@ linters:
         type: "module"
         description: "Function signature formatter"
         settings:
-          max-line-len: 120
+          line-length: 120
           pack-interface-methods: true   # multiple params per line
 ```
 
@@ -181,7 +181,7 @@ linters:
         type: "module"
         description: "Function signature formatter"
         settings:
-          max-line-len: 120
+          line-length: 120
           pack-struct-fields: true
 ```
 
@@ -339,7 +339,7 @@ It does **not** pack parameters within a multi-line signature.
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `max-line-len` | int | `120` | Maximum visual line length (including indentation) before wrapping is required. |
+| `line-length` | int | `120` | Maximum visual line length (including indentation) before wrapping is required. |
 | `tab-width` | int | `8` | Visual width of a tab character for length calculations. |
 | `pack-struct-fields` | bool | `true` | Aggressively pack function-type fields in structs (multiple params per line). |
 | `pack-interface-methods` | bool | `true` | Aggressively pack method signatures in interfaces. |
@@ -352,13 +352,13 @@ When running `sigfmt` directly (not via `golangci-lint`), the same settings are
 available as flags:
 
 ```bash
-sigfmt -l -max-line-len 100 -tab-width 4 -pack-struct-fields=false .
+sigfmt -l -line-length 100 -tab-width 4 -pack-struct-fields=false .
 sigfmt -w .
 ```
 
 | Flag | Equivalent setting |
 |---|---|
-| `-max-line-len <n>` | `max-line-len` |
+| `-line-length <n>` | `line-length` |
 | `-tab-width <n>` | `tab-width` |
 | `-pack-struct-fields` | `pack-struct-fields` |
 | `-pack-interface-methods` | `pack-interface-methods` |

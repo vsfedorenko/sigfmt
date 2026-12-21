@@ -1,4 +1,4 @@
-//sigfmt -max-line-len=50 -param-groups=context.Context,*sql.Tx;context.Context
+//sigfmt -line-length=50 -param-groups=context.Context,*sql.Tx;context.Context
 
 package main
 

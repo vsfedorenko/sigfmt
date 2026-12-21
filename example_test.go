@@ -10,7 +10,7 @@ import (
 // `settings` in .golangci.yml.
 func ExampleNew() {
 	plugin, err := sigfmt.New(map[string]any{
-		"max-line-len": 100,
+		"line-length":  100,
 		"param-groups": [][]string{{"context.Context", "*sql.Tx"}},
 	})
 	if err != nil {

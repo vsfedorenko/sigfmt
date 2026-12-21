@@ -27,6 +27,7 @@ func TestAnalyzerIgnoreTests(t *testing.T) {
 
 func TestAnalyzerFlags(t *testing.T) {
 	want := map[string]string{
+		"line-length":            "120",
 		"max-line-len":           "120",
 		"tab-width":              "8",
 		"pack-struct-fields":     "true",
@@ -49,10 +50,10 @@ func TestAnalyzerFlags(t *testing.T) {
 	}
 
 	// Each analyzer has flags of its own.
-	if err := a.Flags.Set("max-line-len", "80"); err != nil {
+	if err := a.Flags.Set("line-length", "80"); err != nil {
 		t.Fatal(err)
 	}
-	if got := sigfmt.NewAnalyzer().Flags.Lookup("max-line-len").Value.String(); got != "120" {
-		t.Errorf("a new analyzer has -max-line-len=%s, want 120", got)
+	if got := sigfmt.NewAnalyzer().Flags.Lookup("line-length").Value.String(); got != "120" {
+		t.Errorf("a new analyzer has -line-length=%s, want 120", got)
 	}
 }

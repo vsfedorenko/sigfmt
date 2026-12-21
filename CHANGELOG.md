@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`.sigfmt.yml`: one settings file for the command, pre-commit and
+  editors.** The `sigfmt` command reads the nearest `.sigfmt.yml` (or
+  `.sigfmt.yaml`) in each file's directory or above it, so a repository
+  sets its options once and a monorepo can set them per directory.
+  `-config file` names another file. Its keys are the plugin's settings,
+  plus `version: 1`. Unknown keys, wrong types, unusable values (a line
+  length of 0, an empty parameter group) and other versions are errors.
+- **`.editorconfig` is honoured.** Where neither a flag nor `.sigfmt.yml`
+  sets them, the command takes `max_line_length` and `tab_width` (or
+  `indent_size`) from `.editorconfig`, the way editors do. `editorconfig:
+  false` or `-editorconfig=false` turns this off. The golangci-lint plugin
+  reads neither file, so golangci-lint's configuration and cache stay the
+  single source of truth there.
+- **`sigfmt -print-config [path]`** prints the settings that apply to a
+  path and the file they came from.
+- **A JSON schema for the settings**, `schema/sigfmt.schema.json`, for
+  completion and validation in editors. A test keeps it in step with the
+  code.
+
+### Changed
+- **`line-length` is the name of the line limit**, as in golangci-lint's
+  `lll` linter, in `.sigfmt.yml`, in the plugin settings and as a flag.
+  `max-line-len` still works everywhere: the command prints a note that it
+  is deprecated, and setting both to different values is an error. The
+  plugin now also rejects a `line-length` or `tab-width` of 0 or less,
+  which it used to replace with the default.
+- Settings are one type (`internal/config`), checked the same way wherever
+  they come from; reading files is `internal/configfile`, which the plugin
+  does not link.
+
 ## [1.6.0] — 2026-12-21
 
 The `sigfmt` command is now a formatter with gofmt's interface, and the
