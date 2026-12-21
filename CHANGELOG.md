@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-21
+
+Settings get one layout: the same names in a new `.sigfmt.yml`, in the
+golangci-lint plugin and as flags, plus `.editorconfig` support. Nothing is
+removed: `max-line-len` still works.
+
+**Upgrading from 1.6:**
+- Nothing is required. To share settings between the command, pre-commit
+  and editors, move them into a `.sigfmt.yml`, and rename `max-line-len` to
+  `line-length` when convenient.
+- If your `.editorconfig` sets `max_line_length` for Go files, the command
+  now uses it; set `editorconfig: false` to keep 1.6's behaviour.
+- The plugin now rejects a `line-length` or `tab-width` of 0 or less.
+
 ### Added
 - **`.sigfmt.yml`: one settings file for the command, pre-commit and
   editors.** The `sigfmt` command reads the nearest `.sigfmt.yml` (or
@@ -626,7 +640,8 @@ golangci-lint plugin and its settings are the same.
 - Basic function/method declaration collapsing.
 - Interface method and struct field support.
 
-[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.5.3...v1.6.0
 [1.0.0]: https://github.com/vsfedorenko/sigfmt/releases/tag/v1.0.0
 [0.2.0]: https://github.com/vsfedorenko/sigfmt/releases/tag/v0.2.0
