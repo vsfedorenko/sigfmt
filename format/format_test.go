@@ -25,21 +25,7 @@ var update = flag.Bool("update", false, "update the .golden files")
 //
 // Run `go test ./format -update` to rewrite the golden files.
 func TestGolden(t *testing.T) {
-	var inputs []string
-	err := filepath.WalkDir("testdata", func(path string, _ fs.DirEntry, err error) error {
-		if strings.HasSuffix(path, ".input") {
-			inputs = append(inputs, path)
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(inputs) == 0 {
-		t.Fatal("no testdata")
-	}
-
-	for _, input := range inputs {
+	for _, input := range inputFiles(t) {
 		name := strings.TrimSuffix(input, ".input")
 		title := filepath.ToSlash(strings.TrimPrefix(name, "testdata"+string(filepath.Separator)))
 		t.Run(title, func(t *testing.T) {
@@ -64,6 +50,63 @@ func TestGolden(t *testing.T) {
 				t.Errorf("%s: formatted source differs from %s\n--- got ---\n%s", input, golden, got)
 			}
 		})
+	}
+}
+
+// inputFiles returns the paths of the testdata/**/*.input files.
+func inputFiles(t *testing.T) []string {
+	t.Helper()
+	var inputs []string
+	err := filepath.WalkDir("testdata", func(path string, _ fs.DirEntry, err error) error {
+		if strings.HasSuffix(path, ".input") {
+			inputs = append(inputs, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inputs) == 0 {
+		t.Fatal("no testdata")
+	}
+	return inputs
+}
+
+// A source with "\r\n" line endings is formatted as the same source with
+// "\n" endings is, and keeps its own: every golden case is run with them.
+func TestCRLF(t *testing.T) {
+	crlf := func(src []byte) []byte { return bytes.ReplaceAll(src, []byte("\n"), []byte("\r\n")) }
+	for _, input := range inputFiles(t) {
+		t.Run(filepath.ToSlash(input), func(t *testing.T) {
+			src, err := os.ReadFile(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := os.ReadFile(strings.TrimSuffix(input, ".input") + ".golden")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := formatSource(t, crlf(src), inputOptions(t, src)); !bytes.Equal(got, crlf(want)) {
+				t.Errorf("the result is not the golden file with \\r\\n endings\n%q", got)
+			}
+		})
+	}
+}
+
+// A fix of a "\r\n" source is reported where its signature closes.
+func TestCRLFFixPos(t *testing.T) {
+	src := []byte("package p\r\n\r\nfunc F(\r\n\ta int,\r\n) error {\r\n\treturn nil\r\n}\r\n")
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "src.go", src, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixes := format.Fixes(fset, file, src, format.DefaultOptions())
+	if len(fixes) != 1 {
+		t.Fatalf("got %d fixes, want 1", len(fixes))
+	}
+	if got, want := fset.Position(fixes[0].Pos).Offset, bytes.IndexByte(src, ')'); got != want {
+		t.Errorf("the fix is at offset %d, want %d", got, want)
 	}
 }
 
