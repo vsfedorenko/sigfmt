@@ -48,6 +48,10 @@
 //	-editorconfig
 //		Read max_line_length and tab_width from .editorconfig files
 //		(default true).
+//	-stdin-filename name
+//		Format standard input as the file of this name, which need not
+//		exist: the settings that apply to it, -ignore-tests and the
+//		messages go by the name. For editors.
 //	-print-config
 //		Print the settings that apply to the path, or to the current
 //		directory, and exit.
@@ -117,6 +121,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var (
 		flagSettings config.Settings
 		configFile   string
+		stdinName    string
 		printConfig  bool
 	)
 	fs := flag.NewFlagSet("sigfmt", flag.ContinueOnError)
@@ -131,6 +136,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags.Register(fs, &flagSettings)
 	fs.StringVar(&configFile, "config", "", "read settings from this `file` instead of the nearest .sigfmt.yml")
 	flags.RegisterEditorConfig(fs, &flagSettings)
+	fs.StringVar(&stdinName, "stdin-filename", "", "format standard input as the file of this `name`, which need not exist")
 	fs.BoolVar(&printConfig, "print-config", false, "print the settings that apply to the path (or the current directory) and exit")
 	version := fs.Bool("version", false, "print the version and exit")
 	// The flags of sigfmt 1.5 and earlier, which was built on the go vet
@@ -168,16 +174,20 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "sigfmt: cannot use -w with standard input")
 			return 2
 		}
-		c.formatStdin(stdin)
+		c.formatStdin(stdin, stdinName)
 		return c.status
+	}
+	if stdinName != "" {
+		fmt.Fprintln(stderr, "sigfmt: cannot use -stdin-filename with paths")
+		return 2
 	}
 	c.formatPaths(fs.Args())
 	return c.status
 }
 
-// stdinName is the name standard input is resolved as: a Go file in the
-// current directory.
-const stdinName = "<standard input>.go"
+// unnamed stands for a Go file in the current directory: the file that
+// standard input without a name is, as far as settings go.
+const unnamed = "<standard input>.go"
 
 // warn prints the deprecation notes of settings from the given source,
 // once per source.
@@ -194,7 +204,7 @@ func (c *command) warn(source string, s config.Settings) {
 // printConfig prints the settings that apply to a file of the given path,
 // or of the current directory, as a .sigfmt.yml would hold them.
 func (c *command) printConfig(paths []string) error {
-	name := stdinName
+	name := unnamed
 	if len(paths) > 0 {
 		name = paths[0]
 		if info, err := os.Stat(name); err == nil && info.IsDir() {
@@ -212,21 +222,33 @@ func (c *command) printConfig(paths []string) error {
 	return err
 }
 
-// formatStdin formats standard input to standard output.
-func (c *command) formatStdin(stdin io.Reader) {
+// formatStdin formats standard input, as the file of the given name when
+// there is one, to standard output.
+func (c *command) formatStdin(stdin io.Reader, name string) {
 	src, err := io.ReadAll(stdin)
 	if err != nil {
 		c.report(err)
 		return
 	}
+	title := name
+	if name == "" {
+		title, name = "<standard input>", unnamed
+	}
 	res := &result{}
-	s, err := res.resolve(c.settings, stdinName)
-	if err == nil {
-		err = c.format(res, "<standard input>", src, s.Options())
+	s, err := res.resolve(c.settings, name)
+	switch {
+	case err != nil:
+	case !skipped(s, name):
+		err = c.format(res, title, src, s.Options())
+	case c.prints():
+		res.stdout.Write(src) // an editor replaces its text with what it gets
 	}
 	res.err = err
 	c.emit(res)
 }
+
+// prints reports whether the formatted source goes to standard output.
+func (c *command) prints() bool { return !c.list && !c.write && !c.diff }
 
 // emit prints what came out of one file.
 func (c *command) emit(res *result) {

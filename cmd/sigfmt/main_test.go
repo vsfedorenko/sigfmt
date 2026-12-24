@@ -70,6 +70,42 @@ func TestStdin(t *testing.T) {
 	}
 }
 
+// Standard input with a name is formatted as that file would be, whether
+// or not it exists.
+func TestStdinFilename(t *testing.T) {
+	dir := tree(t,
+		".sigfmt.yml", "ignore-tests: true\n",
+		"narrow/.sigfmt.yml", "line-length: 60\n",
+		"narrow/bad/.sigfmt.yml", "line-width: 60\n",
+	)
+	name := filepath.Join("narrow", "new", "i.go")
+	stdout, stderr, status := sigfmt(t, dir, method, "-stdin-filename", name)
+	if !packed(stdout) || stderr != "" || status != 0 {
+		t.Errorf("status %d, stderr %q, stdout:\n%s", status, stderr, stdout)
+	}
+	if stdout, _, _ := sigfmt(t, dir, method, "-l", "-stdin-filename", name); stdout != name+"\n" {
+		t.Errorf("-l: got %q", stdout)
+	}
+	if _, stderr, status := sigfmt(t, dir, "package p\n\nfunc F( {\n", "-stdin-filename=a.go"); status != 2 || !strings.HasPrefix(stderr, "a.go:3:9: ") {
+		t.Errorf("a syntax error: status %d, stderr %q", status, stderr)
+	}
+	if _, stderr, status := sigfmt(t, dir, method, "-stdin-filename=narrow/bad/a.go"); status != 2 || !strings.Contains(stderr, "line-width") {
+		t.Errorf("a bad config file: status %d, stderr %q", status, stderr)
+	}
+
+	// An ignored file comes back as it is.
+	if stdout, _, status := sigfmt(t, dir, unformatted, "-stdin-filename=a_test.go"); stdout != unformatted || status != 0 {
+		t.Errorf("an ignored file: status %d, stdout %q", status, stdout)
+	}
+	if stdout, _, status := sigfmt(t, dir, unformatted, "-d", "-stdin-filename=a_test.go"); stdout != "" || status != 0 {
+		t.Errorf("-d of an ignored file: status %d, stdout %q", status, stdout)
+	}
+
+	if _, stderr, status := sigfmt(t, dir, "", "-stdin-filename=a.go", "."); status != 2 || !strings.Contains(stderr, "-stdin-filename") {
+		t.Errorf("with a path: status %d, stderr %q", status, stderr)
+	}
+}
+
 func TestPrint(t *testing.T) {
 	dir := tree(t, "a.go", unformatted)
 	stdout, _, status := sigfmt(t, dir, "", "a.go")

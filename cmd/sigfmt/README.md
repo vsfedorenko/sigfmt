@@ -31,6 +31,7 @@ Given a directory, it formats the `.go` files of the whole tree, skipping
 | `-ignore-tests` | `false` | Skip `_test.go` files |
 | `-config` | | Read settings from this file instead of the nearest `.sigfmt.yml` |
 | `-editorconfig` | `true` | Read `max_line_length` and `tab_width` from `.editorconfig` |
+| `-stdin-filename` | | Format standard input as the file of this name: its settings and messages go by the name. For editors |
 | `-print-config` | | Print the settings that apply to the path and exit |
 | `-version` | | Print the version and exit |
 
@@ -45,6 +46,9 @@ line-length: 100
 param-groups:
   - [context.Context, "*sql.Tx"]
 ```
+
+Standard input is formatted as a file of the current directory, or as the file
+`-stdin-filename` names, which need not exist.
 
 `-max-line-len`, the name of `-line-length` up to sigfmt 1.6, still works.
 See [Configuration](../../README.md#%EF%B8%8F-configuration) for the details.
