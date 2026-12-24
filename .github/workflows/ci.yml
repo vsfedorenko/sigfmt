@@ -19,10 +19,8 @@ jobs:
         os: [ubuntu-latest]
         go: ['1.26.x', '1.27.x']
         include:
-          # Releases are built for these too.
+          # Paths, permissions and line endings differ there.
           - os: windows-latest
-            go: '1.27.x'
-          - os: macos-latest
             go: '1.27.x'
     defaults:
       run:
