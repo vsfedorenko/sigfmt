@@ -25,7 +25,7 @@ func (f *formatter) crlfFixes() []fix {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "", src, parser.ParseComments|parser.SkipObjectResolution)
 	if err != nil {
-		return nil // cannot happen: the scanner skips carriage returns
+		return nil // file is what the parser made of a broken source
 	}
 	lf := newFormatter(fset, file, src, f.opts)
 	fixes := lf.fixes(file)

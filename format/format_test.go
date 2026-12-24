@@ -110,6 +110,19 @@ func TestCRLFFixPos(t *testing.T) {
 	}
 }
 
+// What the parser makes of a broken source has no fixes.
+func TestCRLFBroken(t *testing.T) {
+	src := []byte("package p\r\n\r\nfunc F(\r\n\ta int,\r\n) error {\r\n")
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "src.go", src, parser.ParseComments)
+	if err == nil {
+		t.Fatal("the source parses")
+	}
+	if fixes := format.Fixes(fset, file, src, format.DefaultOptions()); len(fixes) != 0 {
+		t.Errorf("got %v, want no fixes", fixes)
+	}
+}
+
 // inputOptions returns the options an input file asks for on its first
 // line, or the defaults.
 func inputOptions(t *testing.T, src []byte) format.Options {
