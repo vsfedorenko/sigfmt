@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command skips the directories they name, as the go command's `./...` does.
   A directory or file named on the command line is still formatted.
 
+### Fixed
+- **sigfmt and gofumpt no longer undo each other.** gofumpt moves the `)` of a
+  wrapped function signature to a line of its own, and sigfmt moved it back.
+  A signature packed as sigfmt packs it is now accepted in both forms. Code
+  that has the gofumpt form is no longer reported or rewritten; what sigfmt
+  itself writes is unchanged.
+
 ## [1.8.0] — 2026-12-24
 
 The command is faster and fits editors better, and files with Windows line

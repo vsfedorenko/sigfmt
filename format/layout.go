@@ -26,6 +26,10 @@ type layout struct {
 
 	// oneLine reports whether the source has the signature on one line.
 	oneLine bool
+
+	// closeAlone puts the `)` of packed parameters on a line of its own,
+	// whether or not it fits after the last one (see gofumptText).
+	closeAlone bool
 }
 
 // format returns the new text of a signature, or "" to leave it as it is.
@@ -54,10 +58,29 @@ func (f *formatter) format(sig *signature) string {
 		return "" // dropping the parentheses would break the code
 	}
 
-	if text := l.arrange(); text != original {
-		return text
+	text := l.arrange()
+	if text == original || strings.Contains(text, "\n") && l.gofumptText() == original {
+		return ""
 	}
-	return ""
+	return text
+}
+
+// gofumptText returns the packed signature as gofumpt writes it before a
+// body: with the parameters' `)` on a line of its own.
+//
+//	func Name(first int, second string,
+//		third bool,
+//	) error {
+//
+// It is accepted as well as sigfmt's own layout. If it were not, a
+// project that runs both tools would have each undo the other. gofumpt
+// does this only for a signature with a body, and so it is "" for others.
+func (l *layout) gofumptText() string {
+	if !strings.HasPrefix(strings.TrimSpace(l.suffix), "{") {
+		return ""
+	}
+	l.closeAlone = true
+	return l.pack()
 }
 
 // resultParses reports whether a single unnamed result still parses once

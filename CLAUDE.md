@@ -15,6 +15,7 @@
     - **Funcs** (declarations, methods, literals): a one-param-per-line layout is kept;
       any other layout is packed (many params per line). Always packed when
       `param-groups` is set.
+      A packed one may close on a line of its own (`) error {`), gofumpt's form.
     - **Interface methods / struct fields:** packed when `pack-interface-methods` /
       `pack-struct-fields` is on (default); otherwise handled like funcs.
 3.  **gofmt:** in a gofmt-formatted file the result stays gofmt-formatted:

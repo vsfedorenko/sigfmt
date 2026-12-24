@@ -18,7 +18,8 @@ func LongQueryFunctionWithManyArguments(
 func LongExecFunctionWithoutTransaction(
 	ctx context.Context,
 	query string,
-	extremelyLongArgumentName string) error {
+	extremelyLongArgumentName string,
+) error {
 	return nil
 }
 
