@@ -5,7 +5,7 @@ This directory demonstrates how to use `sigfmt` as a **module plugin** for
 
 ## Prerequisites
 
-- Go 1.25+
+- Go 1.26+
 - [golangci-lint v2](https://golangci-lint.run/usage/install/)
 
 ## Setup
@@ -34,7 +34,7 @@ Run the custom linter on the code:
 ./custom-gcl run
 ```
 
-You should see output similar to (verified against golangci-lint v2.12.2):
+You should see output similar to (verified against golangci-lint v2.16.0):
 
 ```text
 main.go:13:1: Signature can be formatted more compactly (sigfmt)
