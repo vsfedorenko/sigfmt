@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`-stdin-filename name`** formats standard input as the file of that name,
+  which need not exist: the nearest `.sigfmt.yml` and `.editorconfig`,
+  `ignore-tests` and the messages go by it. Editors that pipe a buffer
+  through sigfmt no longer get the settings of the directory they run in.
+
 ### Changed
 - **The command is faster on several CPUs.** It formats as many files at once
   as there are CPUs; what it prints, and in which order, is the same. On the

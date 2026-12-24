@@ -108,6 +108,11 @@ func isGoFile(d fs.DirEntry) bool {
 	return !d.IsDir() && !strings.HasPrefix(name, ".") && strings.HasSuffix(name, ".go")
 }
 
+// skipped reports whether the settings of the named file leave it out.
+func skipped(s config.Settings, name string) bool {
+	return s.SkipsTests() && strings.HasSuffix(name, "_test.go")
+}
+
 // formatFile formats the named file.
 func (c *command) formatFile(name string) *result {
 	res := &result{}
@@ -116,7 +121,7 @@ func (c *command) formatFile(name string) *result {
 		res.err = err
 		return res
 	}
-	if s.SkipsTests() && strings.HasSuffix(name, "_test.go") {
+	if skipped(s, name) {
 		return res
 	}
 	c.writing.RLock()
@@ -138,7 +143,7 @@ func (c *command) format(res *result, name string, src []byte, opts format.Optio
 		// A syntax error carries its line and column; the name goes in front.
 		return fmt.Errorf("%s:%w", name, err)
 	}
-	if !c.list && !c.write && !c.diff {
+	if c.prints() {
 		res.stdout.Write(out)
 		return nil
 	}

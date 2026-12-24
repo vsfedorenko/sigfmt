@@ -269,8 +269,10 @@ sigfmt -w .
 # Show what would change as a diff; exits 1 when there is one (use this in CI)
 sigfmt -d .
 
-# Format standard input to standard output (editors)
+# Format standard input to standard output (editors), with the settings of
+# the file it belongs to
 sigfmt < file.go
+sigfmt -stdin-filename internal/api/file.go < file.go
 
 # With options
 sigfmt -l -line-length 100 -tab-width 4 .
@@ -299,6 +301,7 @@ Without `-l`, `-w` or `-d` it prints the formatted source to standard output.
 | `-ignore-tests` | `false` | Skip `_test.go` files |
 | `-config` | | Read settings from this file instead of the nearest `.sigfmt.yml` |
 | `-editorconfig` | `true` | Read `max_line_length` and `tab_width` from `.editorconfig` |
+| `-stdin-filename` | | Format standard input as the file of this name: its settings and messages go by the name. For editors |
 | `-print-config` | | Print the settings that apply to the path and exit |
 | `-version` | | Print the version and exit |
 
@@ -364,8 +367,9 @@ repos:
 ### Editor integration
 
 `sigfmt` reads standard input and writes standard output, so it plugs into
-anything that can run a formatter. It can also rewrite the saved file
-(`sigfmt -w file.go`).
+anything that can run a formatter. Give it the path of the file with
+`-stdin-filename`, so that the nearest `.sigfmt.yml` and `.editorconfig`
+apply. It can also rewrite the saved file (`sigfmt -w file.go`).
 
 **VS Code** — with the
 [Run on Save](https://marketplace.visualstudio.com/items?itemName=emeraldwalk.RunOnSave)
@@ -384,7 +388,20 @@ extension, append to `settings.json`:
 }
 ```
 
-**Neovim** — format the current buffer on save:
+**Neovim** — with [conform.nvim](https://github.com/stevearc/conform.nvim),
+after gofmt:
+
+```lua
+require("conform").setup({
+  formatters_by_ft = { go = { "gofmt", "sigfmt" } },
+  formatters = {
+    sigfmt = { command = "sigfmt", args = { "-stdin-filename", "$FILENAME" }, stdin = true },
+  },
+  format_on_save = { timeout_ms = 500 },
+})
+```
+
+Without a plugin, format the current buffer on save:
 
 ```lua
 vim.api.nvim_create_autocmd("BufWritePost", {
