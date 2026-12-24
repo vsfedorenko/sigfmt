@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -297,6 +298,9 @@ func TestVersion(t *testing.T) {
 }
 
 func TestWriteKeepsPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no such permissions")
+	}
 	dir := tree(t, "a.go", unformatted)
 	path := filepath.Join(dir, "a.go")
 	if err := os.Chmod(path, 0o600); err != nil {

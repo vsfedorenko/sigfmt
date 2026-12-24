@@ -6,14 +6,25 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest]
         go: ['1.26.x', '1.27.x']
+        include:
+          # Paths, permissions and line endings differ there.
+          - os: windows-latest
+            go: '1.27.x'
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -83,18 +94,10 @@ jobs:
           go-version: '1.27.x'
           cache: true
 
-      - name: Build and Run custom linter on example
-        uses: golangci/golangci-lint-action@v9
-        with:
-          version: latest
-          working-directory: example
-          args: --timeout=5m
-        continue-on-error: true
-
       - name: Plugin-path e2e (custom binary, third-party module)
         working-directory: example
         env:
           CGO_ENABLED: '0'
         run: |
-          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.1 custom
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 custom
           go test -run TestPluginPath -v .

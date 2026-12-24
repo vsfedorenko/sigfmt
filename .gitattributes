@@ -1,0 +1,3 @@
+# The tests compare files byte for byte, so check everything out with "\n"
+# line endings, on Windows too.
+* text=auto eol=lf

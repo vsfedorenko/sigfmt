@@ -82,7 +82,7 @@ includes the plugin, either from a released module version or from a local check
 
 1.  Create a `.custom-gcl.yml` file in your project root:
     ```yaml
-    version: v2.12.2 # any golangci-lint v2 release, see matrix below
+    version: v2.16.0 # any golangci-lint v2 release, see matrix below
     plugins:
       - module: 'github.com/vsfedorenko/sigfmt'
         version: v1.7.0 # Replace with the latest released tag
@@ -101,7 +101,7 @@ Useful while developing the plugin, or to test an unreleased commit:
 
 1.  Create a `.custom-gcl.yml` next to your project (the `path` is relative to it):
     ```yaml
-    version: v2.12.2
+    version: v2.16.0
     plugins:
       - module: 'github.com/vsfedorenko/sigfmt'
         path: ../sigfmt # relative path to the plugin module root
@@ -110,23 +110,17 @@ Useful while developing the plugin, or to test an unreleased commit:
 
 ### Supported golangci-lint versions
 
-sigfmt targets the v2 module-plugin API. Both build paths were exercised
-end-to-end (plugin loads, diagnostics produced, `--fix` applies, settings decoded):
+sigfmt works with golangci-lint **v2**, through the module-plugin API. Building
+the custom binary needs Go ≥ 1.26. These versions were tried end to end, with
+sigfmt from the module proxy and from a local checkout: the plugin loads,
+reports, `--fix` applies the fixes and a second run is clean.
 
-| golangci-lint | plugin API | From proxy | Local path | Notes |
-|---|---|---|---|---|
-| v2.7.1  | `plugin-module-register` | ✅ | ✅ | Oldest v2 tested |
-| v2.12.2 | `plugin-module-register` | ✅ | ✅ | Go ≥ 1.24 |
-| v2.13.1 | `plugin-module-register` | ✅ | ✅ | Newest v2 tested; requires Go ≥ 1.26 to **build** the custom binary |
+| golangci-lint | sigfmt |
+|---|---|
+| v2.16.0 | v1.7.0 |
+| v2.13.1, v2.12.2, v2.7.1 | v1.5 |
 
-sigfmt itself needs Go ≥ 1.26 to build from the next release on (it follows
-`golang.org/x/tools`). The rows above were verified with v1.5.x.
-
-The From-proxy column was verified against the **published** `v1.5.0` tag
-(`go run …/golangci-lint@v2.13.1 custom` with `version: v1.5.0` in
-`.custom-gcl.yml`), the local-path column against a `path:` checkout —
-both produce a working custom binary: diagnostics fire, `--fix` applies,
-a re-run is clean.
+CI runs the newest of them on every change.
 
 v1 (`golangci-lint` ≤ 1.x) is **not** supported: the v1 plugin API predates
 `plugin-module-register`. If `golangci-lint custom` reports an unknown command,
@@ -219,8 +213,7 @@ that names it, so a typo is not silently ignored.
 Files with `//line` directives are processed normally: layout goes by where
 the text really is, and the directive survives any fix.
 
-**Example `.golangci.yml`** (verified against a custom v2.12.2 binary — including
-the `param-groups` shape below):
+**Example `.golangci.yml`** (the `param-groups` shape included):
 
 ```yaml
 version: "2"
