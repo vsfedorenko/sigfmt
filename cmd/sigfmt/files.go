@@ -54,8 +54,9 @@ func (c *command) formatPaths(paths []string) {
 				<-working
 			}()
 		}
+		mods := modules{}
 		for _, path := range paths {
-			if err := walk(path, visit); err != nil {
+			if err := walk(path, mods, visit); err != nil {
 				slot := make(chan *result, 1)
 				slot <- &result{err: err}
 				queue <- slot
@@ -70,7 +71,7 @@ func (c *command) formatPaths(paths []string) {
 // walk calls visit with the file at path, or with every Go file of the
 // directory tree there. The `dir/...` form of the go command names the
 // tree under dir.
-func walk(path string, visit func(name string)) error {
+func walk(path string, mods modules, visit func(name string)) error {
 	if dir, ok := strings.CutSuffix(path, "..."); ok {
 		path = filepath.Clean(dir)
 	}
@@ -87,7 +88,7 @@ func walk(path string, visit func(name string)) error {
 		case err != nil:
 			return err
 		case d.IsDir():
-			if name != path && skipDir(d.Name()) {
+			if name != path && (skipDir(d.Name()) || mods.ignores(name)) {
 				return filepath.SkipDir
 			}
 		case isGoFile(d):

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The `ignore` directives of `go.mod` are honoured.** Given a directory, the
+  command skips the directories they name, as the go command's `./...` does.
+  A directory or file named on the command line is still formatted.
+
 ## [1.8.0] — 2026-12-24
 
 The command is faster and fits editors better, and files with Windows line

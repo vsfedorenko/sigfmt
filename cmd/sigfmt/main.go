@@ -11,8 +11,9 @@
 // The command works like gofmt. Without a path it reads standard input.
 // Given a file, it operates on that file; given a directory, it operates
 // on the .go files in that directory tree, skipping vendor and testdata
-// directories and those whose names begin with "." or "_". By default
-// sigfmt prints the reformatted sources to standard output.
+// directories, those whose names begin with "." or "_", and those that an
+// ignore directive of go.mod names. By default sigfmt prints the
+// reformatted sources to standard output.
 //
 // The flags are:
 //
