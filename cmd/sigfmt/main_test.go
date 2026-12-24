@@ -442,6 +442,22 @@ func TestWriteReadOnly(t *testing.T) {
 	}
 }
 
+func TestUnreadableDirectory(t *testing.T) {
+	dir := tree(t, "a.go", unformatted, "b/c.go", unformatted)
+	sub := filepath.Join(dir, "b")
+	if err := os.Chmod(sub, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sub, 0o755) })
+	if _, err := os.ReadDir(sub); err == nil {
+		t.Skip("permissions do not stop this user")
+	}
+	stdout, stderr, status := sigfmt(t, dir, "", "-l", ".")
+	if status != 2 || stdout != "a.go\n" || !strings.Contains(stderr, "b") {
+		t.Errorf("status %d, stdout %q, stderr %q", status, stdout, stderr)
+	}
+}
+
 // disk is a file on a disk that is full once the file holds size bytes.
 type disk struct {
 	data []byte
