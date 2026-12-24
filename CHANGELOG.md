@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command skips the directories they name, as the go command's `./...` does.
   A directory or file named on the command line is still formatted.
 
+### Fixed
+- **A second YAML document in `.sigfmt.yml` is an error.** Settings after a
+  `---` were dropped without a word.
+
 ## [1.8.0] — 2026-12-24
 
 The command is faster and fits editors better, and files with Windows line

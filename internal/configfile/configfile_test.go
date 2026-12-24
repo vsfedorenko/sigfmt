@@ -54,6 +54,9 @@ func TestLoad(t *testing.T) {
 		"type.yml", "line-length: wide\n",
 		"version.yml", "version: 2\n",
 		"value.yml", "tab-width: 0\n",
+		"start.yml", "---\nline-length: 100\n...\n",
+		"two.yml", "line-length: 100\n---\ntab-width: 4\n",
+		"after.yml", "line-length: 100\n---\n[\n",
 	)
 	s, err := Load(filepath.Join(dir, "ok.yml"))
 	if err != nil {
@@ -66,7 +69,10 @@ func TestLoad(t *testing.T) {
 	if s, err := Load(filepath.Join(dir, "empty.yml")); err != nil || !reflect.DeepEqual(s, config.Settings{}) {
 		t.Errorf("empty file: %+v, %v", s, err)
 	}
-	for _, name := range []string{"unknown.yml", "type.yml", "version.yml", "value.yml", "missing.yml"} {
+	if s, err := Load(filepath.Join(dir, "start.yml")); err != nil || !reflect.DeepEqual(s, config.Settings{LineLength: new(100)}) {
+		t.Errorf("one document between markers: %+v, %v", s, err)
+	}
+	for _, name := range []string{"unknown.yml", "type.yml", "version.yml", "value.yml", "two.yml", "after.yml", "missing.yml"} {
 		if _, err := Load(filepath.Join(dir, name)); err == nil {
 			t.Errorf("%s: no error", name)
 		}

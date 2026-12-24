@@ -45,7 +45,7 @@ func YAML(s config.Settings) []byte {
 
 // Load reads the config file at path. An unknown key, a value of the
 // wrong type or an unusable value is an error, as it is in the plugin
-// settings.
+// settings, and so is a second YAML document.
 func Load(path string) (config.Settings, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -63,6 +63,14 @@ func parse(data []byte) (config.Settings, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
+		return config.Settings{}, err
+	}
+	// Decode reads one document. Settings in another would be dropped
+	// without a word.
+	if err := dec.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("the file holds more than one YAML document: put the settings in one")
+		}
 		return config.Settings{}, err
 	}
 	if f.Version != nil && *f.Version != fileVersion {
