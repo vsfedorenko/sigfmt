@@ -5,7 +5,8 @@
 // parameters on each line as the limit allows. Everything else in the file
 // is left byte for byte as it was, with one exception: when the source is
 // gofmt-formatted, the result is too, so the lines around a rewritten
-// signature are realigned the way gofmt lays them out.
+// signature are realigned the way gofmt lays them out. A file whose lines
+// end in "\r\n" keeps those endings.
 //
 // The package follows go/format: [Source] takes the bytes of a file and
 // returns the formatted bytes. [Fixes] returns the same changes as text
@@ -159,6 +160,9 @@ type fix struct {
 func (f *formatter) fixes(file *ast.File) []fix {
 	if ast.IsGenerated(file) {
 		return nil
+	}
+	if crlf(f.src) {
+		return f.crlfFixes()
 	}
 	return f.converge(file, f.pass(file))
 }

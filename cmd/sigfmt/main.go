@@ -69,20 +69,15 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
+	"sync"
 
-	"github.com/rogpeppe/go-internal/diff"
-
-	"github.com/vsfedorenko/sigfmt/format"
 	"github.com/vsfedorenko/sigfmt/internal/config"
 	"github.com/vsfedorenko/sigfmt/internal/configfile"
 	"github.com/vsfedorenko/sigfmt/internal/flags"
@@ -108,6 +103,11 @@ type command struct {
 	stdout, stderr io.Writer
 	status         int
 	warned         map[string]bool // deprecation notes already printed
+
+	// writing is held to rewrite a file and, shared, to read one, so that
+	// no file is read half written: a link or a path given twice can lead
+	// to a file that is being rewritten.
+	writing sync.RWMutex
 }
 
 // run executes sigfmt with the given arguments and returns its exit status.
@@ -168,30 +168,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "sigfmt: cannot use -w with standard input")
 			return 2
 		}
-		c.report(c.formatStdin(stdin))
+		c.formatStdin(stdin)
 		return c.status
 	}
-	for _, arg := range fs.Args() {
-		c.report(c.formatPath(arg))
-	}
+	c.formatPaths(fs.Args())
 	return c.status
 }
 
 // stdinName is the name standard input is resolved as: a Go file in the
 // current directory.
 const stdinName = "<standard input>.go"
-
-// resolve returns the settings that apply to the named file.
-func (c *command) resolve(name string) (config.Settings, error) {
-	s, file, err := c.settings.Resolve(name)
-	if err != nil {
-		return config.Settings{}, err
-	}
-	if file != "" {
-		c.warn(file, c.settings.File(file))
-	}
-	return s, nil
-}
 
 // warn prints the deprecation notes of settings from the given source,
 // once per source.
@@ -227,102 +213,34 @@ func (c *command) printConfig(paths []string) error {
 }
 
 // formatStdin formats standard input to standard output.
-func (c *command) formatStdin(stdin io.Reader) error {
+func (c *command) formatStdin(stdin io.Reader) {
 	src, err := io.ReadAll(stdin)
 	if err != nil {
-		return err
+		c.report(err)
+		return
 	}
-	s, err := c.resolve(stdinName)
-	if err != nil {
-		return err
+	res := &result{}
+	s, err := res.resolve(c.settings, stdinName)
+	if err == nil {
+		err = c.format(res, "<standard input>", src, s.Options())
 	}
-	return c.format("<standard input>", src, s.Options())
+	res.err = err
+	c.emit(res)
 }
 
-// formatPath formats a file, or every Go file of a directory tree. The
-// `dir/...` form of the go command names the tree under dir.
-func (c *command) formatPath(path string) error {
-	if dir, ok := strings.CutSuffix(path, "..."); ok {
-		path = filepath.Clean(dir)
+// emit prints what came out of one file.
+func (c *command) emit(res *result) {
+	if res.config != "" {
+		c.warn(res.config, c.settings.File(res.config))
 	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return err
+	if res.stdout.Len() > 0 {
+		_, err := c.stdout.Write(res.stdout.Bytes())
+		c.report(err)
 	}
-	if !info.IsDir() {
-		return c.formatFile(path)
+	if res.differs && c.diff {
+		c.status = max(c.status, 1)
 	}
-	return filepath.WalkDir(path, func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir():
-			if name != path && skipDir(d.Name()) {
-				return filepath.SkipDir
-			}
-		case isGoFile(d):
-			c.report(c.formatFile(name))
-		}
-		return nil
-	})
-}
-
-// skipDir reports whether a directory is left out of a walk, as the go
-// command leaves it out of `./...`.
-func skipDir(name string) bool {
-	return name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
-}
-
-func isGoFile(d fs.DirEntry) bool {
-	name := d.Name()
-	return !d.IsDir() && !strings.HasPrefix(name, ".") && strings.HasSuffix(name, ".go")
-}
-
-func (c *command) formatFile(name string) error {
-	s, err := c.resolve(name)
-	if err != nil {
-		return err
-	}
-	if s.SkipsTests() && strings.HasSuffix(name, "_test.go") {
-		return nil
-	}
-	src, err := os.ReadFile(name)
-	if err != nil {
-		return err
-	}
-	return c.format(name, src, s.Options())
-}
-
-// format formats src, the content of the named file, and does with the
-// result what the flags ask for.
-func (c *command) format(name string, src []byte, opts format.Options) error {
-	res, err := format.Source(src, opts)
-	if err != nil {
-		// A syntax error carries its line and column; the name goes in front.
-		return fmt.Errorf("%s:%w", name, err)
-	}
-	if !bytes.Equal(src, res) {
-		if c.list {
-			fmt.Fprintln(c.stdout, name)
-		}
-		if c.write {
-			// The file exists, so it keeps its permissions.
-			if err := os.WriteFile(name, res, 0o644); err != nil {
-				return err
-			}
-		}
-		if c.diff {
-			slash := filepath.ToSlash(name)
-			if _, err := c.stdout.Write(diff.Diff(slash+".orig", src, slash, res)); err != nil {
-				return err
-			}
-			c.status = max(c.status, 1)
-		}
-	}
-	if !c.list && !c.write && !c.diff {
-		_, err = c.stdout.Write(res)
-	}
-	return err
+	c.report(res.err)
 }
 
 // report prints an error and sets the exit status.
