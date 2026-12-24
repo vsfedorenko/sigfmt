@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-12-24
+
+The command is faster and fits editors better, and files with Windows line
+endings are formatted properly. Signatures are laid out as before.
+
+**Upgrading from 1.7:** nothing is required. In a file with `\r\n` line
+endings, 1.8 may change signatures that 1.7 left with mixed endings.
+
 ### Added
 - **`-stdin-filename name`** formats standard input as the file of that name,
   which need not exist: the nearest `.sigfmt.yml` and `.editorconfig`,
@@ -660,7 +668,8 @@ golangci-lint plugin and its settings are the same.
 - Basic function/method declaration collapsing.
 - Interface method and struct field support.
 
-[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.5.3...v1.6.0
 [1.0.0]: https://github.com/vsfedorenko/sigfmt/releases/tag/v1.0.0
