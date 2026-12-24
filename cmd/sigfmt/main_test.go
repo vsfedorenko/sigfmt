@@ -226,7 +226,7 @@ func TestWalkGoModIgnore(t *testing.T) {
 			"nested/node_modules/n.go", "sub/gen/g.go")},
 		{"sub", []string{"./..."}, list("gen/g.go")},
 		{".", []string{"gen"}, list("gen/g.go", "gen/sub/g.go")},
-		{".", []string{"gen/sub", "gen/g.go"}, list("gen/sub/g.go", "gen/g.go")},
+		{".", []string{"gen/sub", filepath.Join("gen", "g.go")}, list("gen/sub/g.go", "gen/g.go")},
 	}
 	for _, tt := range tests {
 		stdout, stderr, status := sigfmt(t, filepath.Join(dir, tt.dir), "", append([]string{"-l"}, tt.args...)...)
