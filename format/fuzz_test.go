@@ -130,6 +130,15 @@ var corpus = []string{
 	// parentheses `A[000]` is no longer a type (found by FuzzSource).
 	"package p\n\nfunc f(\n\ta int,\n) (A[000]) {\n}\n",
 
+	// Windows line endings.
+
+	// "\r\n" throughout, with a raw string and a comment that hold line
+	// ends too.
+	"package p\r\n\r\nvar s = `a\r\nb`\r\n\r\n/* c\r\n d */\r\nfunc F(\r\n\ta int, b string,\r\n) error {\r\n\treturn nil\r\n}\r\n",
+
+	// "\r\n" on some lines only.
+	"package p\r\n\nfunc F(\r\n\ta int,\n\tb string,\r\n) error {\n\treturn nil\r\n}\n",
+
 	// Struct tags: they count against the line and stay as written.
 
 	// Short signature + short tag: collapses, tag keeps the line under the

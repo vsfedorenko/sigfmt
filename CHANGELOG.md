@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`-w` keeps the source when writing fails**, on a full disk for example.
   The file used to be emptied before it was written.
 
+### Fixed
+- **Files with Windows line endings keep them.** A signature that was
+  wrapped in a file with `\r\n` endings got `\n` inside, which left the file
+  with both. Such a file is now formatted exactly as its `\n` twin is, with
+  every line ending in `\r\n`, and the code around a rewritten signature is
+  respaced there too, as gofmt would.
+
 ## [1.7.0] — 2026-12-21
 
 Settings get one layout: the same names in a new `.sigfmt.yml`, in the
