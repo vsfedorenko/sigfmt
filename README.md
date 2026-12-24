@@ -284,8 +284,10 @@ sigfmt -w -param-groups "context.Context,*sql.Tx;io.Reader,io.Writer" .
 ```
 
 Given a directory, `sigfmt` formats the `.go` files of the whole tree. Like the
-go command's `./...`, it skips `vendor` and `testdata` directories and those
-whose names begin with `.` or `_`, unless you name them on the command line.
+go command's `./...`, it skips `vendor` and `testdata` directories, those whose
+names begin with `.` or `_`, and those named by an
+[`ignore` directive](https://go.dev/ref/mod) in `go.mod`,
+unless you name them on the command line.
 Without `-l`, `-w` or `-d` it prints the formatted source to standard output.
 
 | Flag | Default | Description |

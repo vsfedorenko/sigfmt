@@ -198,6 +198,44 @@ func TestWalk(t *testing.T) {
 	}
 }
 
+// A walk leaves out what the ignore directives of go.mod name, as the go
+// command does.
+func TestWalkGoModIgnore(t *testing.T) {
+	dir := tree(t,
+		"go.mod", "module m\n\ngo 1.26\n\nignore (\n\t./gen\n\tnode_modules\n\tweb/dist\n)\n",
+		"a.go", unformatted,
+		"gen/g.go", unformatted,
+		"gen/sub/g.go", unformatted,
+		"sub/gen/g.go", unformatted, // ./gen is the one at the root only
+		"sub/node_modules/n.go", unformatted,
+		"sub/web/dist/d.go", unformatted,
+		"dist/d.go", unformatted,
+		"my_node_modules/n.go", unformatted,
+		"nested/go.mod", "module n\n",
+		"nested/node_modules/n.go", unformatted, // another module, which ignores nothing
+		"broken/go.mod", "modul b\nignore\n",
+		"broken/b.go", unformatted,
+	)
+	list := func(files ...string) string { return filepath.FromSlash(strings.Join(files, "\n") + "\n") }
+	tests := []struct {
+		dir  string // where it runs
+		args []string
+		want string
+	}{
+		{".", []string{"."}, list("a.go", "broken/b.go", "dist/d.go", "my_node_modules/n.go",
+			"nested/node_modules/n.go", "sub/gen/g.go")},
+		{"sub", []string{"./..."}, list("gen/g.go")},
+		{".", []string{"gen"}, list("gen/g.go", "gen/sub/g.go")},
+		{".", []string{"gen/sub", "gen/g.go"}, list("gen/sub/g.go", "gen/g.go")},
+	}
+	for _, tt := range tests {
+		stdout, stderr, status := sigfmt(t, filepath.Join(dir, tt.dir), "", append([]string{"-l"}, tt.args...)...)
+		if stdout != tt.want || stderr != "" || status != 0 {
+			t.Errorf("in %s, %v: status %d, stderr %q, listed\n%swant\n%s", tt.dir, tt.args, status, stderr, stdout, tt.want)
+		}
+	}
+}
+
 func TestOptions(t *testing.T) {
 	const src = "package p\n\ntype I interface {\n\tDo(ctx context.Context, tx *sql.Tx, query string, args []any) error\n}\n"
 	tests := []struct {

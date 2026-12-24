@@ -15,8 +15,8 @@ sigfmt < file.go     # format standard input to standard output
 ```
 
 Given a directory, it formats the `.go` files of the whole tree, skipping
-`vendor` and `testdata` directories and those whose names begin with `.` or
-`_`. Without `-l`, `-w` or `-d` it prints the formatted source.
+`vendor` and `testdata` directories, those whose names begin with `.` or `_`,
+and those that an `ignore` directive of `go.mod` names. Without `-l`, `-w` or `-d` it prints the formatted source.
 
 | Flag | Default | Description |
 | --- | --- | --- |
