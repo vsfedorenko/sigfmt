@@ -26,8 +26,11 @@ Modelled on gofmt / gofumpt: one formatter package, thin front ends.
   `Fixes(fset, file, src, opts)`. `signature.go` finds signatures,
   `layout.go` decides (one line / packed / keep), `pack.go` packs, `print.go`
   writes types on one line, `source.go` reads the line around a signature,
-  `gofmt.go` folds gofmt's respacing into the fixes.
+  `gofmt.go` folds gofmt's respacing into the fixes, `converge.go` makes one
+  run final, `crlf.go` handles `\r\n` sources.
 - **`cmd/sigfmt/`**: the command, like `cmd/gofmt` (`-l`, `-w`, `-d`, stdin).
+  `main.go` has the flags, `files.go` formats files side by side and prints
+  them in order.
 - **`analyzer.go`, `plugin.go`**: `NewAnalyzer()` and the golangci-lint module
   plugin `New()`. Both only report `format.Fixes`. *Diag:* "Signature can be
   formatted more compactly", *Fix:* "Format signature" (constants in
