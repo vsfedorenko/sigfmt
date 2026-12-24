@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The command is faster on several CPUs.** It formats as many files at once
+  as there are CPUs; what it prints, and in which order, is the same. On the
+  Go standard library with 4 CPUs, `sigfmt -l` takes 1.6 s instead of 4.1 s.
+- **`-w` keeps the source when writing fails**, on a full disk for example.
+  The file used to be emptied before it was written.
+
 ### Fixed
 - **Files with Windows line endings keep them.** A signature that was
   wrapped in a file with `\r\n` endings got `\n` inside, which left the file

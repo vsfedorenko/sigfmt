@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -380,5 +381,121 @@ func TestSettingsErrors(t *testing.T) {
 	}
 	if _, stderr, status := sigfmt(t, filepath.Join(dir, "bad"), method); status != 2 || !strings.Contains(stderr, "line-width") {
 		t.Errorf("standard input: status %d, stderr %q", status, stderr)
+	}
+}
+
+// Files are formatted side by side, but what is printed for them comes in
+// the order of the walk.
+func TestOrder(t *testing.T) {
+	var files []string
+	var want strings.Builder
+	for i := range 200 {
+		name := fmt.Sprintf("f%03d.go", i)
+		if i%50 == 25 {
+			files = append(files, name, "package p\n\nfunc F( {\n")
+			continue
+		}
+		// The first files are the largest, so they are done last.
+		src := unformatted + strings.Repeat("// filler\n", 20*(200-i))
+		files = append(files, name, src)
+		want.WriteString(name + "\n")
+	}
+	dir := tree(t, files...)
+	stdout, stderr, status := sigfmt(t, dir, "", "-l", ".")
+	if stdout != want.String() {
+		t.Errorf("listed out of order:\n%s", stdout)
+	}
+	if status != 2 || strings.Index(stderr, "f025.go") > strings.Index(stderr, "f175.go") {
+		t.Errorf("status %d, stderr %q: want the errors in order", status, stderr)
+	}
+}
+
+// The same file, given twice or through a link, is never read while it is
+// being rewritten.
+func TestWriteSameFile(t *testing.T) {
+	src := unformatted + strings.Repeat("// filler\n", 1<<12)
+	dir := tree(t, "a.go", src)
+	args := []string{"-w"}
+	for range 20 {
+		args = append(args, "a.go")
+	}
+	if stdout, stderr, status := sigfmt(t, dir, "", args...); stdout != "" || stderr != "" || status != 0 {
+		t.Errorf("got stdout %q, stderr %q, status %d", stdout, stderr, status)
+	}
+	if want := strings.Replace(src, unformatted, formatted, 1); read(t, filepath.Join(dir, "a.go")) != want {
+		t.Error("a.go is not formatted")
+	}
+}
+
+func TestWriteReadOnly(t *testing.T) {
+	dir := tree(t, "a.go", unformatted)
+	path := filepath.Join(dir, "a.go")
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("permissions do not stop this user")
+	}
+	if _, stderr, status := sigfmt(t, dir, "", "-w", "a.go"); status != 2 || !strings.Contains(stderr, "a.go") {
+		t.Errorf("status %d, stderr %q", status, stderr)
+	}
+}
+
+func TestUnreadableDirectory(t *testing.T) {
+	dir := tree(t, "a.go", unformatted, "b/c.go", unformatted)
+	sub := filepath.Join(dir, "b")
+	if err := os.Chmod(sub, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sub, 0o755) })
+	if _, err := os.ReadDir(sub); err == nil {
+		t.Skip("permissions do not stop this user")
+	}
+	stdout, stderr, status := sigfmt(t, dir, "", "-l", ".")
+	if status != 2 || stdout != "a.go\n" || !strings.Contains(stderr, "b") {
+		t.Errorf("status %d, stdout %q, stderr %q", status, stdout, stderr)
+	}
+}
+
+// disk is a file on a disk that is full once the file holds size bytes.
+type disk struct {
+	data []byte
+	size int
+	err  error // what Truncate returns
+}
+
+func (d *disk) WriteAt(p []byte, off int64) (int, error) {
+	d.data = d.data[:max(len(d.data), min(int(off)+len(p), d.size))]
+	n := copy(d.data[off:], p)
+	if n < len(p) {
+		return n, errors.New("disk full")
+	}
+	return n, nil
+}
+
+func (d *disk) Truncate(size int64) error {
+	d.data = d.data[:size]
+	return d.err
+}
+
+// A file that cannot be written keeps its content.
+func TestOverwrite(t *testing.T) {
+	newDisk := func(size int) *disk { return &disk{data: append(make([]byte, 0, 64), "source"...), size: size} }
+
+	for _, out := range []string{"out", "source and more"} {
+		d := newDisk(64)
+		if err := overwrite(d, []byte("source"), []byte(out)); err != nil || string(d.data) != out {
+			t.Errorf("got %q, %v, want %q", d.data, err, out)
+		}
+	}
+	d := newDisk(8)
+	if err := overwrite(d, []byte("source"), []byte("a longer text")); err == nil || string(d.data) != "source" {
+		t.Errorf("on a full disk: got %q, %v, want the source and an error", d.data, err)
+	}
+	d = newDisk(64)
+	d.err = errors.New("lost")
+	if err := overwrite(d, []byte("source"), []byte("out")); err == nil || !strings.Contains(err.Error(), "restoring the file: lost") {
+		t.Errorf("when the source cannot be put back: got %v", err)
 	}
 }

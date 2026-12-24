@@ -19,11 +19,10 @@ type Resolver struct {
 	config string // the -config file, or "" to look for one
 	cwd    string // what relative file names are relative to
 
+	mu           sync.Mutex // guards what follows
 	editorConfig *editorconfig.Config
-
-	mu    sync.Mutex
-	files map[string]config.Settings // config files by path, "" for none
-	found map[string]string          // the config file found for a directory
+	files        map[string]config.Settings // config files by path, "" for none
+	found        map[string]string          // the config file found for a directory
 }
 
 // NewResolver returns a Resolver that lays flags over everything else and
@@ -44,6 +43,8 @@ func NewResolver(flags config.Settings, path string) *Resolver {
 // Resolve returns the settings of the named file, which need not exist,
 // and the config file they came from ("" when none).
 func (r *Resolver) Resolve(filename string) (s config.Settings, configFile string, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if !filepath.IsAbs(filename) {
 		filename = filepath.Join(r.cwd, filename)
 	}
@@ -63,13 +64,11 @@ func (r *Resolver) Resolve(filename string) (s config.Settings, configFile strin
 	return s, configFile, nil
 }
 
-// configFor returns the config file that applies in dir.
+// configFor returns the config file that applies in dir. r.mu is held.
 func (r *Resolver) configFor(dir string) string {
 	if r.config != "" {
 		return r.config
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	path, ok := r.found[dir]
 	if !ok {
 		path = Find(dir)
@@ -85,20 +84,16 @@ func (r *Resolver) File(path string) config.Settings {
 	return r.files[path]
 }
 
-// load returns the settings of a config file, reading it once.
+// load returns the settings of a config file, reading it once. r.mu is
+// held.
 func (r *Resolver) load(path string) (config.Settings, error) {
-	r.mu.Lock()
-	s, ok := r.files[path]
-	r.mu.Unlock()
-	if ok {
+	if s, ok := r.files[path]; ok {
 		return s, nil
 	}
 	s, err := Load(path)
 	if err != nil {
 		return config.Settings{}, err
 	}
-	r.mu.Lock()
 	r.files[path] = s
-	r.mu.Unlock()
 	return s, nil
 }
