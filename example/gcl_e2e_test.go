@@ -72,6 +72,9 @@ func mustRepoRoot(t *testing.T) string {
 func writeProbeModule(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
+	// golangci-lint caches results by content, with the paths they were
+	// found at: a cache from an earlier run names files that are gone.
+	t.Setenv("GOLANGCI_LINT_CACHE", t.TempDir())
 
 	files := map[string]string{
 		"go.mod": "module " + moduleName + "\n\ngo 1.25\n",
