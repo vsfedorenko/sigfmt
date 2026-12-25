@@ -69,6 +69,10 @@
 //	param-groups:
 //	  - [context.Context, "*sql.Tx"]
 //
+// A signature is left as it is when a //nolint:sigfmt comment covers it, by
+// the rules of golangci-lint: the comment is at the end of the line the
+// signature closes on, or right above the declaration.
+//
 // The exit status is 2 when a file cannot be read, parsed or written, or
 // a setting cannot be used.
 package main

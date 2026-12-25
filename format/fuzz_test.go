@@ -163,6 +163,11 @@ var corpus = []string{
 	// Tagged field inside a struct whose neighbours also carry tags (the
 	// aligned-table case): the rewrite must not fight the layout.
 	"package g\n\ntype Table struct {\n\tAddr    string `json:\"addr\"`\n\tHandler func(\n\t\tw int,\n\t\tr string,\n\t) error `json:\"handler\"`\n\tTimeout int `json:\"timeout\"`\n}\n",
+
+	// A nolint comment that covers the first signature of two on one line, and
+	// one in an aligned block.
+	"package p\n\nfunc f() {\n\tg(func(\n\t\ta int,\n\t) {\n\t}, func(\n\t\tb int,\n\t) { //nolint:sigfmt\n\t})\n}\n",
+	"package p\n\ntype T struct {\n\t//nolint:sigfmt\n\tF func(\n\t\ta int,\n\t)\n\tLong func(\n\t\ta int,\n\t)\n}\n",
 }
 
 // FuzzSource checks, for any source that parses, that formatting it
@@ -191,6 +196,7 @@ func FuzzSource(f *testing.F) {
 		for _, limit := range []int{120, 60} {
 			opts := format.DefaultOptions()
 			opts.MaxLineLen = limit
+			opts.Nolint = limit == 60 // on for one of the two
 			if _, err := format.Source([]byte(src), opts); err != nil {
 				t.Skip("the source does not parse")
 			}
