@@ -5,14 +5,14 @@
 ## Project: `sigfmt`
 - **Type:** formatter for Go function signatures (Go 1.26+): a gofmt-style
   command, a library and a `golangci-lint` plugin.
-- **Goal:** format signatures of functions, methods, literals, named func
-  types, interface methods and func-typed struct fields. Nothing else in a
-  file is touched.
+- **Goal:** format signatures of functions, methods, literals, interface
+  methods, func-typed struct fields and other func types: named, of a
+  variable, in a map or slice type. Nothing else in a file is touched.
 
 ## Core Logic
 1.  **Collapse:** If a multi-line signature fits `line-length` -> collapse to one line.
 2.  **Pack:** If it doesn't fit:
-    - **Funcs** (declarations, methods, literals): a one-param-per-line layout is kept;
+    - **Funcs** (declarations, methods, literals, func types): a one-param-per-line layout is kept;
       any other layout is packed (many params per line). Always packed when
       `param-groups` is set.
       A packed one may close on a line of its own (`) error {`), gofumpt's form.

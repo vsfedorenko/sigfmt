@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Upgrading from 1.9:** the types of variables and the func types in map and
+slice types are now formatted, so some code that 1.9 left alone changes. Run
+`sigfmt -w .` once.
+
 ### Added
+- **Func types of variables, maps and slices are formatted.** `var f
+  func(...)`, `map[string]func(...)` and `[]func(...)` follow the rules of
+  functions: collapsed when they fit on one line, packed when they do not, and
+  kept when written one parameter per line. They were left as written before.
 - **The command honours `//nolint:sigfmt`.** It used to rewrite functions that
   golangci-lint skipped because of the comment. It now leaves them alone, by
   the same rules: a `//nolint` that names `sigfmt`, `all` or no linter covers
