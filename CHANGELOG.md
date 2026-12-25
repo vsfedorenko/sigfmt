@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-12-25
+
+sigfmt gets along with the tools around it: gofumpt and the `ignore`
+directives of `go.mod`. What it writes is unchanged.
+
+**Upgrading from 1.8:** nothing is required. Fewer files may be reported:
+code in gofumpt's form is accepted, and ignored directories are skipped. A
+`.sigfmt.yml` with more than one YAML document is now an error.
+
 ### Changed
 - **The `ignore` directives of `go.mod` are honoured.** Given a directory, the
   command skips the directories they name, as the go command's `./...` does.
@@ -682,7 +691,8 @@ golangci-lint plugin and its settings are the same.
 - Basic function/method declaration collapsing.
 - Interface method and struct field support.
 
-[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/vsfedorenko/sigfmt/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/vsfedorenko/sigfmt/compare/v1.5.3...v1.6.0
