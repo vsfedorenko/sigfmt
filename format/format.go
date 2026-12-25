@@ -48,6 +48,12 @@ type Options struct {
 	// line when a signature is packed, such as {"context.Context", "*sql.Tx"}.
 	// When set, every signature that does not fit one line is packed.
 	ParamGroups [][]string
+
+	// Nolint leaves alone the signatures that a //nolint:sigfmt comment
+	// covers, or a //nolint for all linters, as golangci-lint does. An
+	// analyzer that runs under golangci-lint keeps this false: the linter
+	// drops the reports itself, and calls a comment that drops none unused.
+	Nolint bool
 }
 
 // DefaultOptions returns the options sigfmt uses when nothing is
@@ -171,8 +177,13 @@ func (f *formatter) fixes(file *ast.File) []fix {
 // laid out against the source as it is.
 func (f *formatter) pass(file *ast.File) []fix {
 	var fixes []fix
+	nolint := f.nolintLines(file)
 	end := 0 // end of the previous fix: a signature is never rewritten twice
 	for _, sig := range signatures(file, f) {
+		line := f.line(sig.pos())
+		if slices.ContainsFunc(nolint, func(r lineRange) bool { return r.from <= line && line <= r.to }) {
+			continue
+		}
 		start := f.offset(sig.start)
 		text := f.format(sig)
 		if text == "" || start < end {

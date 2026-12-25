@@ -1254,8 +1254,9 @@ functions. It still collapses the function when it fits on one line. Interface
 methods and struct fields are packed instead, unless you turn packing off.
 
 **How to handle special cases?**
-With golangci-lint, use `//nolint:sigfmt` to ignore specific functions. A
-comment inside a signature also keeps it as written, with any driver.
+Put `//nolint:sigfmt` right above a declaration, or at the end of the line its
+signature closes on. Both golangci-lint and the `sigfmt` command then leave it
+as written. A comment inside a signature has the same effect.
 
 ## 💻 Development
 

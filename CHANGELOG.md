@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The command honours `//nolint:sigfmt`.** It used to rewrite functions that
+  golangci-lint skipped because of the comment. It now leaves them alone, by
+  the same rules: a `//nolint` that names `sigfmt`, `all` or no linter covers
+  its own line and the declaration, field or statement right below it. In the
+  library this is the option `Options.Nolint`, off by default.
+
 ## [1.9.0] — 2026-12-25
 
 sigfmt gets along with the tools around it: gofumpt and the `ignore`

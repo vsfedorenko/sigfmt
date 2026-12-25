@@ -577,3 +577,15 @@ func TestOverwrite(t *testing.T) {
 		t.Errorf("when the source cannot be put back: got %v", err)
 	}
 }
+
+// A signature that a //nolint:sigfmt comment covers is left as it is.
+func TestNolint(t *testing.T) {
+	src := strings.Replace(unformatted, "func ", "//nolint:sigfmt\nfunc ", 1)
+	dir := tree(t, "a.go", src, "b.go", unformatted)
+	if stdout, _, _ := sigfmt(t, dir, "", "-l", "."); stdout != "b.go\n" {
+		t.Errorf("listed %q, want b.go alone", stdout)
+	}
+	if stdout, _, _ := sigfmt(t, dir, src); stdout != src {
+		t.Errorf("standard input was rewritten:\n%s", stdout)
+	}
+}

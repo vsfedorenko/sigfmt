@@ -137,8 +137,11 @@ func (c *command) formatFile(name string) *result {
 }
 
 // format formats src, the content of the named file, and does with the
-// result what the flags ask for. What it prints goes to res.
+// result what the flags ask for. What it prints goes to res. A signature
+// that golangci-lint would not report because of a //nolint comment stays
+// as it is, so that the two agree on a file.
 func (c *command) format(res *result, name string, src []byte, opts format.Options) error {
+	opts.Nolint = true
 	out, err := format.Source(src, opts)
 	if err != nil {
 		// A syntax error carries its line and column; the name goes in front.
