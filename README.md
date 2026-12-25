@@ -353,6 +353,28 @@ out, err := format.Source(src, format.DefaultOptions())
 for analyzers and editors. `sigfmt.NewAnalyzer()` wraps it as a standard
 `analysis.Analyzer` for `singlechecker`, `multichecker` or `go vet -vettool`.
 
+### In CI and in a team
+
+`sigfmt -d` prints what would change and fails when there is something, so a
+check needs no action or image, only Go. With GitHub Actions:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: actions/setup-go@v7
+  with:
+    go-version: stable
+- run: go run github.com/vsfedorenko/sigfmt/cmd/sigfmt@v1.9.0 -d .
+```
+
+To give everyone on a project the same version, make it a
+[tool](https://go.dev/doc/modules/managing-dependencies) of the module.
+`go.mod` then holds the version:
+
+```bash
+go get -tool github.com/vsfedorenko/sigfmt/cmd/sigfmt@v1.9.0
+go tool sigfmt -w .
+```
+
 ### Pre-commit integration
 
 The repo ships [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml). Add to your
