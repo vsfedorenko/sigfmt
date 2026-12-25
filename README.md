@@ -182,7 +182,8 @@ order:
 
 `sigfmt -print-config [path]` prints the settings that apply to a path and
 the file they came from. A key sigfmt does not know, a value of the wrong
-type, a line length of 0 or an unknown `version` is an error that names it.
+type, a line length of 0 or an unknown `version` is an error that names it, and
+so is a second YAML document in the file.
 
 ### golangci-lint
 

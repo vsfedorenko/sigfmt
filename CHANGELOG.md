@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A signature packed as sigfmt packs it is now accepted in both forms. Code
   that has the gofumpt form is no longer reported or rewritten; what sigfmt
   itself writes is unchanged.
+- **A second YAML document in `.sigfmt.yml` is an error.** Settings after a
+  `---` were dropped without a word.
 
 ## [1.8.0] — 2026-12-24
 
