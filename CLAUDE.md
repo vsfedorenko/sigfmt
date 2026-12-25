@@ -57,6 +57,8 @@ checks it matches) and the README table.
 - **Golden tests:** `format/testdata/**/*.input` -> `.golden`; flags on the
   first line of an input (`//sigfmt -line-length=80`). Every case is also
   checked for idempotence, gofmt-cleanliness and `Fixes` == `Source`.
+- **Documentation:** `format/docs_test.go` runs the `diff` examples of
+  `README.md` and `docs/` through sigfmt.
 - **Analyzer tests:** `testdata/src/` via `analysistest` (`// want "msg"`).
 - **Run:** `make test` (or `go test ./...`). Fuzz: `make fuzz`.
 - **Changing output:** edit `format/`, run `make test`, then

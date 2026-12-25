@@ -76,24 +76,18 @@ linters:
             - ["context.Context"]              # ctx alone on its own line
 ```
 
-**Before** (manual formatting, inconsistent):
-
-```go
-func CreateOrder(
-    ctx context.Context,
-    tx *sql.Tx,
-    customerID string,
-    items []Item,
-    shippingAddress *Address,
-    paymentMethod PaymentMethod,
-) (*Order, error) {
-```
-
-**After** (sigfmt with `param-groups`):
-
-```go
-func CreateOrder(ctx context.Context, tx *sql.Tx,
-    customerID string, items []Item, shippingAddress *Address, paymentMethod PaymentMethod) (*Order, error) {
+<!-- sigfmt -param-groups=context.Context,*sql.Tx;context.Context -->
+```diff
+- func CreateOrder(
+-     ctx context.Context,
+-     tx *sql.Tx,
+-     customerID string,
+-     items []Item,
+-     shippingAddress *Address,
+-     paymentMethod PaymentMethod,
+- ) (*Order, error) {
++ func CreateOrder(ctx context.Context, tx *sql.Tx,
++     customerID string, items []Item, shippingAddress *Address, paymentMethod PaymentMethod) (*Order, error) {
 ```
 
 Without `param-groups`, sigfmt would leave this function alone: it keeps a
@@ -129,35 +123,26 @@ linters:
           pack-interface-methods: true   # multiple params per line
 ```
 
-**Before:**
+```diff
+  type UserRepository interface {
+-     Create(
+-         ctx context.Context,
+-         name string,
+-         email string,
+-     ) (*User, error)
++     Create(ctx context.Context, name string, email string) (*User, error)
 
-```go
-type UserRepository interface {
-    Create(
-        ctx context.Context,
-        name string,
-        email string,
-    ) (*User, error)
-
-    Update(
-        ctx context.Context,
-        id int,
-        name string,
-        email string,
-    ) error
-}
+-     Update(
+-         ctx context.Context,
+-         id int,
+-         name string,
+-         email string,
+-     ) error
++     Update(ctx context.Context, id int, name string, email string) error
+  }
 ```
 
-**After:**
-
-```go
-type UserRepository interface {
-    Create(ctx context.Context, name string, email string) (*User, error)
-    Update(ctx context.Context, id int, name string, email string) error
-}
-```
-
-A 14-line interface becomes 4 lines. If you prefer one parameter per line
+A 14-line interface becomes 5 lines. If you prefer one parameter per line
 (traditional Go style), set `pack-interface-methods: false` and sigfmt will only
 collapse signatures that fit on a single line.
 
@@ -185,40 +170,29 @@ linters:
           pack-struct-fields: true
 ```
 
-**Before:**
+```diff
+  type Handler struct {
+-     OnStart func(
+-         id string,
+-     ) error
++     OnStart func(id string) error
 
-```go
-type Handler struct {
-    OnStart func(
-        id string,
-    ) error
+-     OnProcess func(
+-         ctx context.Context,
+-         data []byte,
+-         meta map[string]string,
+-     ) error
++     OnProcess func(ctx context.Context, data []byte, meta map[string]string) error
 
-    OnProcess func(
-        ctx context.Context,
-        data []byte,
-        meta map[string]string,
-    ) error
-
-    OnProcessWithVeryLongNameAndManyParameters func(
-        parameterOne string,
-        parameterTwo string,
-        parameterThree string,
-        parameterFour string,
-    ) error
-}
-```
-
-**After:**
-
-```go
-type Handler struct {
-    OnStart func(id string) error
-
-    OnProcess func(ctx context.Context, data []byte, meta map[string]string) error
-
-    OnProcessWithVeryLongNameAndManyParameters func(parameterOne string, parameterTwo string, parameterThree string,
-        parameterFour string) error
-}
+-     OnProcessWithVeryLongNameAndManyParameters func(
+-         parameterOne string,
+-         parameterTwo string,
+-         parameterThree string,
+-         parameterFour string,
+-     ) error
++     OnProcessWithVeryLongNameAndManyParameters func(parameterOne string, parameterTwo string, parameterThree string,
++         parameterFour string) error
+  }
 ```
 
 ---
