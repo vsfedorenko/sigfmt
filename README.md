@@ -85,7 +85,7 @@ includes the plugin, either from a released module version or from a local check
     version: v2.16.0 # any golangci-lint v2 release, see matrix below
     plugins:
       - module: 'github.com/vsfedorenko/sigfmt'
-        version: v1.8.0 # Replace with the latest released tag
+        version: v1.9.0 # Replace with the latest released tag
     ```
 
 2.  Run the command to build the custom binary:
@@ -361,7 +361,7 @@ The repo ships [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml). Add to your
 ```yaml
 repos:
   - repo: https://github.com/vsfedorenko/sigfmt
-    rev: v1.8.0  # use the latest released tag
+    rev: v1.9.0  # use the latest released tag
     hooks:
       - id: sigfmt        # check only: shows the diff and blocks the commit
       - id: sigfmt-fix    # manual stage: pre-commit run --hook-stage manual sigfmt-fix
@@ -1285,10 +1285,15 @@ ends over it.
     file; `layout.go` decides between one line, packed lines and leaving a
     signature alone; `pack.go` packs; `print.go` writes types on one line;
     `source.go` reads the text around a signature; `gofmt.go` keeps
-    gofmt-formatted files gofmt-formatted.
-*   `cmd/sigfmt/`: the command, modelled on `cmd/gofmt`.
+    gofmt-formatted files gofmt-formatted; `converge.go` makes one run final;
+    `crlf.go` handles Windows line endings.
+*   `cmd/sigfmt/`: the command, modelled on `cmd/gofmt`. `main.go` has the
+    flags, `files.go` walks and formats files side by side, `ignore.go` reads
+    the `ignore` directives of `go.mod`.
 *   `analyzer.go`, `plugin.go`: the `analysis.Analyzer` and the golangci-lint
     module plugin. Both only turn `format.Fixes` into diagnostics.
+*   `internal/config/`, `internal/configfile/`: the settings, and where the
+    command reads them from.
 *   `internal/flags/`: the option flags shared by the command, the analyzer
     and the tests.
 
