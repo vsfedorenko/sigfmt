@@ -9,23 +9,38 @@ import (
 	"github.com/vsfedorenko/sigfmt/format"
 )
 
-// readmeExample matches a diff of README.md, with the flags it is shown
-// for in an HTML comment on the line before, if there are any.
-var readmeExample = regexp.MustCompile("(?ms)(?:^<!-- sigfmt ([^\n]*) -->\n)?^```diff\n(.*?)^```$")
+// docExample matches a diff of the documentation, with the flags it is
+// shown for in an HTML comment on the line before, if there are any.
+var docExample = regexp.MustCompile("(?ms)(?:^<!-- sigfmt ([^\n]*) -->\n)?^```diff\n(.*?)^```$")
 
-// TestReadme checks the examples of README.md: formatting the lines before
-// each change gives the lines after it.
-func TestReadme(t *testing.T) {
-	readme, err := os.ReadFile("../README.md")
+// TestDocs checks the examples of the documentation: formatting the lines
+// before each change gives the lines after it.
+func TestDocs(t *testing.T) {
+	for _, tt := range []struct {
+		file string
+		from string // heading of the first example: a diff before it is not sigfmt's
+		min  int    // fewer examples than this means that their form changed
+	}{
+		{"README.md", "How It Works\n", 5},
+		{"docs/examples.md", "# Examples\n", 25},
+		{"docs/cookbook.md", "## 1.", 3},
+	} {
+		t.Run(tt.file, func(t *testing.T) { checkExamples(t, tt.file, tt.from, tt.min) })
+	}
+}
+
+func checkExamples(t *testing.T, file, from string, atLeast int) {
+	content, err := os.ReadFile("../" + file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(readme)
-	// The diffs before this heading are not sigfmt's: they show the
-	// problem it solves.
-	start := strings.Index(text, "How It Works\n")
+	text := string(content)
+	start := strings.Index(text, from)
+	if start < 0 {
+		t.Fatalf("%s has no heading %q", file, from)
+	}
 	checked := 0
-	for _, m := range readmeExample.FindAllStringSubmatchIndex(text, -1) {
+	for _, m := range docExample.FindAllStringSubmatchIndex(text, -1) {
 		if m[0] < start {
 			continue
 		}
@@ -33,7 +48,6 @@ func TestReadme(t *testing.T) {
 		if m[2] >= 0 {
 			args = text[m[2]:m[3]]
 		}
-		line := 1 + strings.Count(text[:m[0]], "\n")
 		before, after := sides(text[m[4]:m[5]])
 		opts := inputOptions(t, []byte("//sigfmt "+args))
 		if _, err := format.Source([]byte(before), opts); err != nil {
@@ -41,12 +55,13 @@ func TestReadme(t *testing.T) {
 			before, after = inFunc(before), inFunc(after)
 		}
 		if got := string(formatSource(t, []byte(before), opts)); got != after {
-			t.Errorf("README.md:%d: the example shows\n%s\nsigfmt gives\n%s", line, after, got)
+			line := 1 + strings.Count(text[:m[0]], "\n")
+			t.Errorf("%s:%d: the example shows\n%s\nsigfmt gives\n%s", file, line, after, got)
 		}
 		checked++
 	}
-	if checked < 30 {
-		t.Errorf("found %d examples in README.md: has their form changed?", checked)
+	if checked < atLeast {
+		t.Errorf("found %d examples in %s, want at least %d", checked, file, atLeast)
 	}
 }
 
@@ -55,7 +70,7 @@ func sides(diff string) (before, after string) {
 	var b, a strings.Builder
 	for line := range strings.Lines(diff) {
 		mark, code := line[0], line[min(2, len(line)):]
-		// The README indents by four spaces, the source by tabs.
+		// The documentation indents by four spaces, the source by tabs.
 		text := strings.TrimLeft(code, " ")
 		code = strings.Repeat("\t", (len(code)-len(text))/4) + text
 		if text == "" {

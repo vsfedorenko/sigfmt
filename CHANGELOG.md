@@ -15,8 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   library this is the option `Options.Nolint`, off by default.
 
 ### Fixed
-- **Wrong examples in the README.** Three examples showed a result that sigfmt
-  does not give. The examples are now checked by a test.
+- **Wrong examples in the documentation.** Three examples of the README and one
+  of the cookbook showed a result that sigfmt does not give. The examples are
+  now checked by a test. Most of them moved from the README to
+  `docs/examples.md`.
 
 ## [1.9.0] — 2026-12-25
 
