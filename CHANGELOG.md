@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its own line and the declaration, field or statement right below it. In the
   library this is the option `Options.Nolint`, off by default.
 
+### Fixed
+- **Wrong examples in the README.** Three examples showed a result that sigfmt
+  does not give. The examples are now checked by a test.
+
 ## [1.9.0] — 2026-12-25
 
 sigfmt gets along with the tools around it: gofumpt and the `ignore`
