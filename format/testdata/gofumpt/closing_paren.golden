@@ -1,0 +1,40 @@
+//sigfmt -line-length=80
+package p
+
+// gofumpt puts `) error {` on a line of its own. Packed like this, the
+// signature is left as it is.
+func ProcessData(ctx context.Context, sourcePath string, destinationPath string,
+	overwriteExisting bool, retryAttempts int,
+) error {
+	return nil
+}
+
+func (s *Service) NoResult(ctx context.Context, sourcePath string, path string,
+	overwriteExisting bool,
+) {
+	run()
+}
+
+var handler = func(ctx context.Context, sourcePath string, destination string,
+	overwriteExisting bool,
+) error {
+	return nil
+}
+
+// It still collapses when it fits.
+func Short(ctx context.Context, sourcePath string, retryAttempts int) error {
+	return nil
+}
+
+// It is still packed when the lines break elsewhere.
+func Loose(ctx context.Context, sourcePath string, destinationPath string,
+	overwriteExisting bool, retryAttempts int) error {
+	return nil
+}
+
+// gofumpt leaves signatures without a body alone, and those are packed
+// one way.
+type Storage interface {
+	CopyObject(ctx context.Context, sourceBucket string, sourceKey string,
+		destinationBucket string) error
+}

@@ -105,7 +105,7 @@ func (l *layout) packParams(indent, inner string, column, trailer int) string {
 		}
 	}
 
-	if len(w.lines) > 0 && w.col+len(")")+trailer > l.opts.MaxLineLen {
+	if len(w.lines) > 0 && (l.closeAlone || w.col+len(")")+trailer > l.opts.MaxLineLen) {
 		// The trailer does not fit after the last parameter: close on a
 		// line of its own, the way gofmt splits a list.
 		w.line.WriteString(",")
