@@ -476,6 +476,10 @@ past the limit, as for a func literal deep in a call):
 When `param-groups` is configured, long functions are always packed, so the
 groups take effect.
 
+A packed function may also close on a line of its own, `) error {`, the way
+[gofumpt](https://github.com/mvdan/gofumpt) writes it. `sigfmt` accepts both
+forms, so the two tools can run on the same code.
+
 ##### B. Interface Methods & Struct Fields (pack by default)
 Interfaces and structs often hold many similar signatures, so packing them
 keeps type definitions short:
@@ -1197,8 +1201,9 @@ when to reach for each.
 
 ### When to combine sigfmt with other tools
 
-- **sigfmt + gofumpt**: gofumpt for general formatting, sigfmt for signatures.
-  They don't conflict.
+- **sigfmt + gofumpt**: gofumpt for general formatting, sigfmt for signatures,
+  in either order. gofumpt moves the `)` of a wrapped signature to a line of
+  its own, and sigfmt leaves it there.
 - **sigfmt + golines**: golines to shorten non-signature long lines
   (struct literals, call chains), sigfmt to own signatures.
 - **sigfmt + wsl**: wsl for block cuddling and blank-line rules, sigfmt for
