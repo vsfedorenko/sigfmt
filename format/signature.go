@@ -10,9 +10,10 @@ import (
 type kind int
 
 const (
-	funcSig   kind = iota // function, method, func literal, named func type
+	funcSig   kind = iota // function, method, func literal
 	methodSig             // interface method
 	fieldSig              // func-typed struct field
+	typeSig               // named func type, or that of a variable, map or slice
 )
 
 // signature is one signature of a file. The text from start to end() is
@@ -23,7 +24,7 @@ type signature struct {
 	start token.Pos
 
 	// head is the text before the type parameters and parameters:
-	// `func (r *T) Name`, `func` for a literal or a named func type,
+	// `func (r *T) Name`, `func` for a literal or a func type,
 	// `Method` for an interface method, `A, B func` for a struct field.
 	head string
 
@@ -65,18 +66,25 @@ func signatures(file *ast.File, f *formatter) []*signature {
 	}
 
 	// oneLiners counts the enclosing blocks written on one line, such as
-	// the body of `func (s *S) Len() int { return len(s.items) }`. gofmt
-	// spreads such a block as soon as something inside it spans several
-	// lines, which moves everything on the line. A signature in there is
-	// measured against a line that would no longer exist, so it is left
-	// alone.
+	// the body of `func (s *S) Len() int { return len(s.items) }`, and the
+	// struct and interface types, such as `struct{ F func(a int) }`. gofmt
+	// spreads one as soon as something inside it spans several lines, which
+	// moves everything on the line. A signature in there is measured
+	// against a line that would no longer exist, so it is left alone.
 	var (
 		stack     []ast.Node
 		oneLiners int
 	)
 	oneLiner := func(n ast.Node) bool {
-		b, ok := n.(*ast.BlockStmt)
-		return ok && b.Rbrace.IsValid() && f.line(b.Lbrace) == f.line(b.Rbrace)
+		switch n := n.(type) {
+		case *ast.BlockStmt:
+			return n.Rbrace.IsValid() && f.line(n.Lbrace) == f.line(n.Rbrace)
+		case *ast.StructType:
+			return !f.multiLine(n.Struct, n.Fields)
+		case *ast.InterfaceType:
+			return !f.multiLine(n.Interface, n.Methods)
+		}
+		return false
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if n == nil {
@@ -86,7 +94,20 @@ func signatures(file *ast.File, f *formatter) []*signature {
 			stack = stack[:len(stack)-1]
 			return true
 		}
-		if _, ok := n.(*ast.FuncType); ok {
+		if ft, ok := n.(*ast.FuncType); ok {
+			// The type of a declaration, a literal, a method or a field is
+			// added with it, below. A type that names or holds a func type
+			// has a signature that starts at the `func` keyword: what is
+			// before it, such as `map[string]`, stays as written and counts
+			// as the line's prefix. Func types elsewhere, as in the
+			// assertion `v.(func(a int))`, are part of an expression and
+			// are left alone.
+			switch stack[len(stack)-1].(type) {
+			case *ast.TypeSpec, *ast.ValueSpec, *ast.MapType, *ast.ArrayType:
+				if oneLiners == 0 {
+					add(typeSig, ft.Func, "func", ft)
+				}
+			}
 			return false
 		}
 		stack = append(stack, n)
@@ -106,30 +127,20 @@ func signatures(file *ast.File, f *formatter) []*signature {
 			add(funcSig, n.Type.Func, head, n.Type)
 		case *ast.FuncLit:
 			add(funcSig, n.Type.Func, "func", n.Type)
-		case *ast.TypeSpec:
-			// A named func type starts at its `func` keyword: the name
-			// before it stays as written and counts as the line's prefix.
-			if ft, ok := n.Type.(*ast.FuncType); ok {
-				add(funcSig, ft.Func, "func", ft)
-			}
 		case *ast.InterfaceType:
-			if f.multiLine(n.Interface, n.Methods) {
-				for _, m := range n.Methods.List {
-					if ft, ok := m.Type.(*ast.FuncType); ok && len(m.Names) > 0 {
-						add(methodSig, m.Names[0].Pos(), m.Names[0].Name, ft)
-					}
+			for _, m := range n.Methods.List {
+				if ft, ok := m.Type.(*ast.FuncType); ok && len(m.Names) > 0 {
+					add(methodSig, m.Names[0].Pos(), m.Names[0].Name, ft)
 				}
 			}
 		case *ast.StructType:
-			if f.multiLine(n.Struct, n.Fields) {
-				for _, fld := range n.Fields.List {
-					// A field may declare several names at once
-					// (`OnOpen, OnClose func(...)`): the head carries all
-					// of them, so none is lost in the rewrite.
-					if ft, ok := fld.Type.(*ast.FuncType); ok && len(fld.Names) > 0 {
-						if sig := add(fieldSig, fld.Names[0].Pos(), names(fld.Names)+" func", ft); sig != nil {
-							sig.tagged = fld.Tag != nil
-						}
+			for _, fld := range n.Fields.List {
+				// A field may declare several names at once
+				// (`OnOpen, OnClose func(...)`): the head carries all
+				// of them, so none is lost in the rewrite.
+				if ft, ok := fld.Type.(*ast.FuncType); ok && len(fld.Names) > 0 {
+					if sig := add(fieldSig, fld.Names[0].Pos(), names(fld.Names)+" func", ft); sig != nil {
+						sig.tagged = fld.Tag != nil
 					}
 				}
 			}

@@ -23,3 +23,55 @@ type VerticalFuncType func(
 	thirdValueWithALongName []byte,
 	fourthValueWithALongName map[string]bool,
 ) error
+
+// So are the types of variables, and the func types in map and slice types.
+
+var ShortVariable func(value int) error
+
+var LongVariable func(ctx context.Context, sourcePath, destinationPath string,
+	overwriteExisting bool) (written int, err error) = nil
+
+var Handlers = map[string]func(ctx context.Context, args []string) error{
+	"help": func(ctx context.Context, args []string) error {
+		return nil
+	},
+}
+
+type HandlersByName map[string]func(ctx context.Context, args []string) error
+
+type Hooks struct {
+	Name   string
+	Before []func(ctx context.Context) error `json:"-"`
+	After map[string][]func(ctx context.Context, sourcePath, destinationPath string,
+		overwriteExisting bool) (written int, err error) `json:"-"`
+}
+
+func Run() {
+	var done func(err error)
+	hooks := make(map[string]func(err error))
+	// The elements of a literal count against the line: they are not a body.
+	for _, check := range []func(value int,
+		name string) error{checkTheFirstThing, checkTheSecondThing, checkTheThirdThing} {
+		check(0, "")
+	}
+	// A vertical layout is kept here too.
+	steps := []func(
+		firstValueWithALongName int,
+		secondValueWithALongName string,
+		thirdValueWithALongName []byte,
+		fourthValueWithALongName map[string]bool,
+	) error{}
+}
+
+// A struct on one line is left alone, with the func types in it.
+var OneLine struct{ Callbacks map[string]func(ctx context.Context, sourcePath, destinationPath string, overwrite bool) error }
+
+// A func type elsewhere is part of an expression, and stays as written.
+func Expressions(v any) {
+	f := v.(func(
+		value int,
+	) error)
+	g := (func(
+		value int,
+	) error)(nil)
+}

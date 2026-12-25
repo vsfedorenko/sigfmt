@@ -411,6 +411,27 @@ the new `)`.
 
 ## Complex Type Definitions
 
+**Variables, Maps and Slices:**
+```diff
+- var OnClose func(
+-     err error,
+- )
++ var OnClose func(err error)
+
+- var handlers = map[string]func(
+-     ctx context.Context,
+-     args []string,
+- ) error{
++ var handlers = map[string]func(ctx context.Context, args []string) error{
+      "help": printHelp,
+  }
+
+- type Hooks []func(
+-     ctx context.Context,
+- ) error
++ type Hooks []func(ctx context.Context) error
+```
+
 **Channel Types:**
 ```diff
 - func Stream(

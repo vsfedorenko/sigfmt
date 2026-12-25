@@ -60,6 +60,10 @@ The linter analyzes:
 - **Struct fields with function type** (`type S struct { Callback func(...) }`)
 - **Named func types** (`type Handler func(...)`), formatted like functions;
   the name and any type params before `func` stay as written
+- **Func types of variables, and in map and slice types**
+  (`var f func(...)`, `map[string]func(...)`, `[]func(...)`), formatted like
+  functions too. Func types elsewhere, such as in the assertion
+  `v.(func(...))`, are left as is
 - **Struct and interface types written inline**: a table-test struct
   (`tests := []struct { run func(...) }`), a `var x interface { ... }`, a
   struct nested in another struct. One inside a signature is formatted
@@ -451,7 +455,7 @@ the rule for its kind:
 
 | Kind | Covers | When the signature doesn't fit on one line |
 |---|---|---|
-| **Functions** | declarations, methods, function literals | keeps a one-parameter-per-line layout; repacks any other layout |
+| **Functions** | declarations, methods, function literals, and the types of variables, named types, maps and slices | keeps a one-parameter-per-line layout; repacks any other layout |
 | **Interface methods** | methods of interfaces declared with `type` | packs parameters (`pack-interface-methods`, on by default) |
 | **Struct fields** | function-typed fields of structs declared with `type` | packs parameters (`pack-struct-fields`, on by default); counts the struct tag |
 

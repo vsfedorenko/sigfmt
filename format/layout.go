@@ -76,7 +76,7 @@ func (f *formatter) format(sig *signature) string {
 // project that runs both tools would have each undo the other. gofumpt
 // does this only for a signature with a body, and so it is "" for others.
 func (l *layout) gofumptText() string {
-	if !strings.HasPrefix(strings.TrimSpace(l.suffix), "{") {
+	if l.kind == typeSig || !strings.HasPrefix(strings.TrimSpace(l.suffix), "{") {
 		return ""
 	}
 	l.closeAlone = true
@@ -185,10 +185,11 @@ func (l *layout) brace() string {
 // signature spans several lines. A body's `{` stays, but a one-line body
 // after it does not: gofmt moves it to lines of its own. Nor does the
 // padding gofmt puts before the bodies of consecutive one-line functions.
-// Anything else, such as a struct tag, stays whole.
+// Anything else, such as a struct tag or the elements of a literal of type
+// `[]func()`, stays whole.
 func (l *layout) rest() string {
 	i := strings.IndexByte(l.suffix, '{')
-	if i < 0 || strings.TrimSpace(l.suffix[:i]) != "" {
+	if i < 0 || l.kind == typeSig || strings.TrimSpace(l.suffix[:i]) != "" {
 		return l.suffix
 	}
 	if i > 1 && l.gofmtFormatted() {
