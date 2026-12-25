@@ -514,6 +514,7 @@ param-groups:
   - ["context.Context"]              # If no tx, keep ctx on its own line
 ```
 
+<!-- sigfmt -param-groups=context.Context,*sql.Tx;context.Context -->
 ```diff
 - func QueryWithRetries(
 -     ctx context.Context,
@@ -761,30 +762,28 @@ func Map[T any, R any](items []T, fn func(T) R) []R  // 54 chars (fits in 120)
 
 **Service Interfaces (Real-World Example):**
 ```diff
-- type UserRepository interface {
+  type UserRepository interface {
 -     Create(
 -         ctx context.Context,
 -         name string,
 -         email string,
 -     ) (*User, error)
--
++     Create(ctx context.Context, name string, email string) (*User, error)
+
 -     Update(
 -         ctx context.Context,
 -         id int,
 -         name string,
 -         email string,
 -     ) error
--
++     Update(ctx context.Context, id int, name string, email string) error
+
 -     Delete(
 -         ctx context.Context,
 -         id int,
 -     ) error
-- }
-+ type UserRepository interface {
-+     Create(ctx context.Context, name string, email string) (*User, error)
-+     Update(ctx context.Context, id int, name string, email string) error
 +     Delete(ctx context.Context, id int) error
-+ }
+  }
 ```
 
 **Variadic Interface Methods:**
@@ -941,11 +940,15 @@ parameters: together with `()` and the results), packing the parameters
 can't help, so the type parameters are wrapped the way gofmt allows: `[` ends
 the first line, they are packed on indented lines, and `]` closes them before
 the parameters. This applies even when the parameters are written one per
-line. Type parameters that you already wrapped are kept wrapped.
+line. Type parameters that you already wrapped are kept wrapped. With
+`line-length: 80`:
+
+<!-- sigfmt -line-length=80 -->
 ```diff
 - func Reduce[KeyTypeParameter comparable, ValueTypeParameter any, AccumulatorTypeParameter Number](keys []KeyTypeParameter, acc AccumulatorTypeParameter) ValueTypeParameter {
 + func Reduce[
-+     KeyTypeParameter comparable, ValueTypeParameter any, AccumulatorTypeParameter Number,
++     KeyTypeParameter comparable, ValueTypeParameter any,
++     AccumulatorTypeParameter Number,
 + ](keys []KeyTypeParameter, acc AccumulatorTypeParameter) ValueTypeParameter {
 ```
 
@@ -957,11 +960,15 @@ indented lines, and `)` closes them on the signature's indent. Only the
 body's ` {` counts after them, since gofmt moves a one-line body to its own
 lines once the signature spans several. Results you already wrapped are kept
 wrapped. With no params, a declaration's results follow `()` on its first
-line, so they are wrapped as soon as that line runs past the limit.
+line, so they are wrapped as soon as that line runs past the limit. With
+`line-length: 80`:
+
+<!-- sigfmt -line-length=80 -->
 ```diff
 - func Load(path string, mode int) (configurationByName map[string]string, warningsSeenWhileLoading []string, loadedFromPathOnDisk string, err error) {
 + func Load(path string, mode int) (
-+     configurationByName map[string]string, warningsSeenWhileLoading []string, loadedFromPathOnDisk string,
++     configurationByName map[string]string,
++     warningsSeenWhileLoading []string, loadedFromPathOnDisk string,
 +     err error,
 + ) {
 ```
@@ -1072,6 +1079,7 @@ param-groups:
 ```
 
 **Database Operations (context.Context + *sql.Tx grouping):**
+<!-- sigfmt -line-length=80 -param-groups=context.Context,*sql.Tx;context.Context -->
 ```diff
 - func LongQueryFunctionWithManyArguments(
 -     ctx context.Context,
@@ -1086,6 +1094,7 @@ param-groups:
 ```
 
 **Repository Interface with Grouping:**
+<!-- sigfmt -line-length=80 -param-groups=context.Context,*sql.Tx;context.Context -->
 ```diff
   type Repository interface {
 -     Create(
@@ -1107,6 +1116,7 @@ param-groups:
 ```
 
 **Handler Functions with Grouping:**
+<!-- sigfmt -line-length=80 -param-groups=context.Context,*sql.Tx;context.Context -->
 ```diff
   type Handler struct {
 -     OnCreate func(
@@ -1307,6 +1317,9 @@ ends over it.
     changes nothing, a gofmt-formatted input stays gofmt-formatted, and
     `Fixes` agrees with `Source`.
 *   `format/*_test.go`: table tests for the layout rules and the helpers.
+*   `format/readme_test.go`: the `diff` examples of this file, run through
+    `sigfmt`. An HTML comment before an example gives its flags:
+    `<!-- sigfmt -line-length=80 -->`.
 *   `testdata/src/`: packages run through `analysistest`, with `// want`
     comments for the diagnostics.
 *   `cmd/sigfmt/main_test.go`: the command, flag by flag.
